@@ -570,9 +570,38 @@
         .replace(/'/g, "&#39;");
     }
 
-    // ==========================================
+// ==========================================
     // 3. AUTENTICAÇÃO COM GOOGLE
     // ==========================================
+    function showLoginError(err) {
+      const errorEl = document.getElementById("loginErrorMsg");
+      console.error("Erro login Google:", err);
+
+      let msg = `Não foi possível entrar com o Google (${err.code || "erro desconhecido"}): ${err.message || ""}`;
+      if (err.code === "auth/popup-closed-by-user") {
+        msg = "O login foi cancelado antes de concluir.";
+      } else if (err.code === "auth/unauthorized-domain") {
+        msg = `Domínio não autorizado (${window.location.hostname}). Adicione este domínio em Firebase Console > Authentication > Configurações > Domínios autorizados.`;
+      } else if (err.code === "auth/operation-not-supported-in-this-environment") {
+        msg = "O login com Google precisa ser executado em HTTPS ou localhost (não funciona direto via arquivo file://).";
+      } else if (err.code === "auth/operation-not-allowed") {
+        msg = "O provedor Google ainda não foi ativado no Firebase. Vá em Authentication > Sign-in method, ative o Google e salve.";
+      } else if (err.code === "auth/configuration-not-found") {
+        msg = "O Firebase Authentication ainda não foi inicializado. No Console do Firebase, entre em Authentication e clique em 'Vamos começar'.";
+      } else if (err.code === "auth/popup-blocked") {
+        msg = "O navegador bloqueou a janela de login. Libere pop-ups para este site e tente novamente.";
+      } else if (err.code === "auth/network-request-failed") {
+        msg = "Falha de rede ao conectar com o Google. Verifique sua conexão ou desative bloqueadores de anúncios/extensões.";
+      }
+
+      errorEl.textContent = msg;
+      errorEl.classList.remove("hidden");
+    }
+
+    auth.getRedirectResult().catch(err => {
+      if (err && err.code) showLoginError(err);
+    });
+
     async function loginWithGoogle() {
       const errorEl = document.getElementById("loginErrorMsg");
       errorEl.classList.add("hidden");
@@ -583,95 +612,18 @@
       try {
         await auth.signInWithPopup(provider);
       } catch (err) {
-        console.error("Erro login Google:", err);
-        let msg = "Não foi possível entrar com o Google.";
-        if (err.code === "auth/popup-closed-by-user") {
-          msg = "O login foi cancelado antes de concluir.";
-        } else if (err.code === "auth/unauthorized-domain") {
-          msg = "Domínio não autorizado no Firebase Authentication. Adicione este domínio em Authentication > Configurações > Domínios autorizados.";
-        } else if (err.code === "auth/operation-not-supported-in-this-environment") {
-          msg = "O login com Google precisa ser executado em HTTPS ou localhost (não funciona direto via arquivo file://).";
+        if (err.code === "auth/popup-blocked") {
+          try {
+            await auth.signInWithRedirect(provider);
+            return;
+          } catch (redirectErr) {
+            showLoginError(redirectErr);
+            return;
+          }
         }
-        errorEl.textContent = msg;
-        errorEl.classList.remove("hidden");
+        showLoginError(err);
       }
     }
-
-    async function logout() {
-      await auth.signOut();
-    }
-
-    auth.onAuthStateChanged(user => {
-      document.getElementById("loadingScreen").classList.add("hidden");
-
-      if (unsubscribeOrders) { unsubscribeOrders(); unsubscribeOrders = null; }
-      if (unsubscribeProducts) { unsubscribeProducts(); unsubscribeProducts = null; }
-
-      if (!user) {
-        currentUser = null;
-        ordersCol = null;
-        orders = [];
-        DB = {};
-        document.getElementById("appContainer").classList.add("hidden");
-        document.getElementById("loginScreen").classList.remove("hidden");
-        return;
-      }
-
-      currentUser = user;
-      document.getElementById("loginScreen").classList.add("hidden");
-      document.getElementById("appContainer").classList.remove("hidden");
-
-      const avatarEl = document.getElementById("userAvatar");
-      if (user.photoURL) {
-        avatarEl.src = user.photoURL;
-        avatarEl.classList.remove("hidden");
-      } else {
-        avatarEl.classList.add("hidden");
-      }
-      document.getElementById("userNameBadge").textContent = user.displayName || user.email || "Conta Google";
-
-      // Pedidos isolados por usuário autenticado
-      ordersCol = db.collection("users").doc(user.uid).collection("orders");
-
-      // Escuta o catálogo de produtos no Firestore
-      unsubscribeProducts = productsCol.onSnapshot(snapshot => {
-        const nextDB = {};
-        snapshot.forEach(doc => {
-          const data = doc.data();
-          const name = data.name || doc.id;
-          nextDB[name] = {
-            icon: data.icon || "📦",
-            machine: data.machine || null,
-            ingredients: data.ingredients || null
-          };
-        });
-        DB = nextDB;
-
-        const isEmpty = Object.keys(DB).length === 0;
-        document.getElementById("emptyCatalogBanner").classList.toggle("hidden", !isEmpty);
-
-        populateCategories();
-        render();
-        renderProductsManagerList();
-      }, err => {
-        console.error("Erro ao carregar catálogo:", err);
-        document.getElementById("syncIndicator").innerHTML = `<i class="fa-solid fa-circle-exclamation text-red-400"></i> Erro Catálogo`;
-      });
-
-      // Escuta a fila de pedidos do usuário no Firestore
-      unsubscribeOrders = ordersCol.onSnapshot(snapshot => {
-        orders = [];
-        snapshot.forEach(doc => {
-          orders.push({ id: doc.id, ...doc.data() });
-        });
-        orders.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-        document.getElementById("syncIndicator").innerHTML = `<i class="fa-solid fa-circle text-[9px] text-emerald-400 animate-pulse"></i> Sincronizado`;
-        render();
-      }, err => {
-        console.error("Erro ao carregar pedidos:", err);
-        document.getElementById("syncIndicator").innerHTML = `<i class="fa-solid fa-circle-exclamation text-red-400"></i> Sem Permissão`;
-      });
-    });
 
     // ==========================================
     // 4. IMPORTAÇÃO INICIAL E GERENCIADOR DE PRODUTOS
