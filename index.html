@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Hay Day Sync Pro - com Conclusão Automática</title>
+  <title>Hay Day Sync Pro</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png">
+  
   <!-- Firebase Scripts -->
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
@@ -32,7 +32,6 @@
       border-radius: 4px;
     }
 
-    /* Animação suave para quando o pedido for concluído */
     @keyframes orderCompleteOut {
       0% {
         opacity: 1;
@@ -60,158 +59,318 @@
 </head>
 <body class="min-h-screen text-amber-950 pb-16">
 
-  <!-- Header -->
-  <header class="bg-amber-600 text-white py-3.5 px-4 sm:px-6 shadow-md border-b-4 border-amber-700 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto flex items-center justify-between">
-      <div class="flex items-center gap-2.5">
-        <span class="text-2xl sm:text-3xl">🌾</span>
-        <div>
-          <h1 class="text-lg sm:text-xl font-black tracking-wide uppercase">Hay Day Sync</h1>
-          <p class="text-amber-100 text-[11px] hidden sm:block">PC & Celular com Auto-Remoção de Concluídos</p>
+  <!-- TELA DE CARREGAMENTO -->
+  <div id="loadingScreen" class="min-h-screen flex flex-col items-center justify-center p-6 text-amber-900">
+    <div class="text-5xl mb-3 animate-bounce">🌾</div>
+    <p class="font-bold text-sm">Verificando autenticação...</p>
+  </div>
+
+  <!-- TELA DE LOGIN COM GOOGLE -->
+  <div id="loginScreen" class="hidden min-h-screen flex items-center justify-center p-4">
+    <div class="hay-card max-w-md w-full p-6 sm:p-8 text-center">
+      <div class="text-5xl mb-3">🌾</div>
+      <h1 class="text-2xl font-black text-amber-900 uppercase tracking-wide">Hay Day Sync</h1>
+      <p class="text-xs sm:text-sm text-stone-500 mt-1 mb-6">
+        Entre com sua conta Google para sincronizar seus pedidos entre PC e celular e gerenciar seu catálogo de receitas.
+      </p>
+
+      <button
+        onclick="loginWithGoogle()"
+        id="googleLoginBtn"
+        class="w-full flex items-center justify-center gap-3 bg-white hover:bg-stone-50 active:bg-stone-100 text-stone-800 font-bold py-3 px-4 rounded-xl border-2 border-amber-300 shadow-sm transition text-sm"
+      >
+        <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" class="w-5 h-5">
+        <span>Entrar com Google</span>
+      </button>
+
+      <p id="loginErrorMsg" class="hidden mt-4 text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg p-2.5 font-medium"></p>
+    </div>
+  </div>
+
+  <!-- APLICATIVO PRINCIPAL -->
+  <div id="appContainer" class="hidden">
+
+    <!-- Header -->
+    <header class="bg-amber-600 text-white py-3 px-4 sm:px-6 shadow-md border-b-4 border-amber-700 sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl sm:text-3xl">🌾</span>
+          <div>
+            <h1 class="text-base sm:text-xl font-black tracking-wide uppercase">Hay Day Sync</h1>
+            <p class="text-amber-100 text-[11px] hidden sm:block">Sincronizado via Google & Firestore</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            onclick="openProductsModal()"
+            class="flex items-center gap-1.5 text-xs bg-white text-amber-900 hover:bg-amber-50 px-3 py-1.5 rounded-full font-bold shadow-sm transition"
+          >
+            <i class="fa-solid fa-book-open text-amber-600"></i>
+            <span>Produtos</span>
+          </button>
+
+          <span id="syncIndicator" class="hidden sm:flex items-center gap-1.5 text-xs bg-amber-700/80 px-2.5 py-1.5 rounded-full font-medium">
+            <i class="fa-solid fa-circle text-[9px] text-emerald-400 animate-pulse"></i> Sincronizado
+          </span>
+
+          <div class="flex items-center gap-1.5 bg-amber-700/70 pl-1.5 pr-2 py-1 rounded-full">
+            <img id="userAvatar" src="" alt="" class="w-6 h-6 rounded-full border border-amber-200 hidden">
+            <span id="userNameBadge" class="text-xs font-semibold hidden md:inline max-w-[120px] truncate"></span>
+            <button onclick="logout()" title="Sair" class="text-amber-100 hover:text-white text-xs px-1.5 py-0.5 rounded hover:bg-amber-800 transition">
+              <i class="fa-solid fa-right-from-bracket"></i>
+            </button>
+          </div>
         </div>
       </div>
-      <div class="flex items-center gap-2">
-        <span id="syncIndicator" class="flex items-center gap-1.5 text-xs bg-amber-700/80 px-2.5 py-1 rounded-full font-medium">
-          <i class="fa-solid fa-circle text-[9px] text-emerald-400 animate-pulse"></i> Sincronizado
-        </span>
+    </header>
+
+    <!-- BANNER DE IMPORTAÇÃO INICIAL (só aparece se o banco products estiver vazio) -->
+    <div id="emptyCatalogBanner" class="hidden max-w-7xl mx-auto px-3 sm:px-4 mt-4">
+      <div class="hay-card p-4 border-amber-400 bg-amber-50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div>
+          <h3 class="font-bold text-sm text-amber-950 flex items-center gap-2">
+            <i class="fa-solid fa-database text-amber-600"></i> Catálogo de Produtos vazio no Banco de Dados
+          </h3>
+          <p class="text-xs text-stone-600 mt-0.5">
+            Clique ao lado para enviar as receitas iniciais para o Firestore (feito apenas uma vez). Depois você poderá cadastrar e editar tudo pelo botão <b>Produtos</b>.
+          </p>
+        </div>
+        <button
+          id="seedBtnBanner"
+          onclick="seedInitialProducts()"
+          class="shrink-0 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow transition flex items-center gap-2"
+        >
+          <i class="fa-solid fa-cloud-arrow-up"></i> Importar Catálogo Inicial
+        </button>
       </div>
     </div>
-  </header>
 
-  <main class="max-w-7xl mx-auto px-3 sm:px-4 mt-4 sm:mt-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <main class="max-w-7xl mx-auto px-3 sm:px-4 mt-4 sm:mt-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
 
-    <!-- COLUNA 1: Inserção e Pedidos (5 cols) -->
-    <section class="lg:col-span-5 flex flex-col gap-5">
-      
-      <!-- Novo Pedido com Busca Estilo Google -->
-      <div class="hay-card p-4 sm:p-5">
-        <h2 class="text-base font-bold flex items-center gap-2 mb-3 text-amber-900 border-b pb-2">
-          <i class="fa-solid fa-cart-plus text-amber-600"></i> Adicionar Pedido
-        </h2>
+      <!-- COLUNA 1: Inserção e Pedidos (5 cols) -->
+      <section class="lg:col-span-5 flex flex-col gap-5">
+        
+        <!-- Novo Pedido com Busca Estilo Google -->
+        <div class="hay-card p-4 sm:p-5">
+          <h2 class="text-base font-bold flex items-center gap-2 mb-3 text-amber-900 border-b pb-2">
+            <i class="fa-solid fa-cart-plus text-amber-600"></i> Adicionar Pedido
+          </h2>
 
-        <div class="flex flex-col gap-3">
-          
-          <div class="grid grid-cols-3 gap-2">
-            <div class="col-span-2">
-              <label class="block text-[11px] font-bold uppercase tracking-wider text-amber-800 mb-1">Máquina</label>
-              <select id="categorySelect" class="w-full text-xs sm:text-sm border-2 border-amber-200 rounded-lg p-2 bg-amber-50/50 focus:border-amber-500 focus:outline-none">
-                <option value="all">Todas as Máquinas</option>
-              </select>
-            </div>
-            <div class="col-span-1">
-              <label class="block text-[11px] font-bold uppercase tracking-wider text-amber-800 mb-1">Qtd</label>
-              <div class="flex items-center">
-                <button onclick="adjustOrderQty(-1)" class="w-7 h-9 rounded-l-lg bg-amber-200 hover:bg-amber-300 font-bold text-sm">-</button>
-                <input type="number" id="orderItemQty" value="1" min="1" max="99" class="w-full h-9 text-center border-y-2 border-amber-200 p-1 font-bold text-xs sm:text-sm focus:outline-none">
-                <button onclick="adjustOrderQty(1)" class="w-7 h-9 rounded-r-lg bg-amber-200 hover:bg-amber-300 font-bold text-sm">+</button>
+          <div class="flex flex-col gap-3">
+            
+            <div class="grid grid-cols-3 gap-2">
+              <div class="col-span-2">
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-amber-800 mb-1">Máquina</label>
+                <select id="categorySelect" class="w-full text-xs sm:text-sm border-2 border-amber-200 rounded-lg p-2 bg-amber-50/50 focus:border-amber-500 focus:outline-none">
+                  <option value="all">Todas as Máquinas</option>
+                </select>
+              </div>
+              <div class="col-span-1">
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-amber-800 mb-1">Qtd</label>
+                <div class="flex items-center">
+                  <button onclick="adjustOrderQty(-1)" class="w-7 h-9 rounded-l-lg bg-amber-200 hover:bg-amber-300 font-bold text-sm">-</button>
+                  <input type="number" id="orderItemQty" value="1" min="1" max="99" class="w-full h-9 text-center border-y-2 border-amber-200 p-1 font-bold text-xs sm:text-sm focus:outline-none">
+                  <button onclick="adjustOrderQty(1)" class="w-7 h-9 rounded-r-lg bg-amber-200 hover:bg-amber-300 font-bold text-sm">+</button>
+                </div>
               </div>
             </div>
-          </div>
 
-          <!-- CAMPO DE PESQUISA -->
-          <div class="relative">
-            <label class="block text-[11px] font-bold uppercase tracking-wider text-amber-800 mb-1">Buscar Produto</label>
-            <div class="relative flex items-center">
-              <i class="fa-solid fa-magnifying-glass absolute left-3 text-stone-400 text-sm pointer-events-none"></i>
-              <input 
-                type="text" 
-                id="productSearchInput" 
-                placeholder="Digite o item... (ex: Hambúrguer, Bolo)" 
-                autocomplete="off"
-                class="w-full pl-9 pr-9 py-2.5 text-xs sm:text-sm border-2 border-amber-200 rounded-xl bg-amber-50/40 focus:border-amber-500 focus:bg-white focus:outline-none font-semibold text-stone-800 placeholder-stone-400 transition"
-              >
-              <button 
-                id="clearSearchBtn" 
-                onclick="clearSearch()" 
-                class="hidden absolute right-3 text-stone-400 hover:text-stone-600 text-sm">
-                <i class="fa-solid fa-xmark"></i>
-              </button>
+            <!-- CAMPO DE PESQUISA -->
+            <div class="relative">
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-amber-800 mb-1">Buscar Produto</label>
+              <div class="relative flex items-center">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 text-stone-400 text-sm pointer-events-none"></i>
+                <input 
+                  type="text" 
+                  id="productSearchInput" 
+                  placeholder="Digite o item... (ex: Hambúrguer, Bolo)" 
+                  autocomplete="off"
+                  class="w-full pl-9 pr-9 py-2.5 text-xs sm:text-sm border-2 border-amber-200 rounded-xl bg-amber-50/40 focus:border-amber-500 focus:bg-white focus:outline-none font-semibold text-stone-800 placeholder-stone-400 transition"
+                >
+                <button 
+                  id="clearSearchBtn" 
+                  onclick="clearSearch()" 
+                  class="hidden absolute right-3 text-stone-400 hover:text-stone-600 text-sm">
+                  <i class="fa-solid fa-xmark"></i>
+                </button>
+              </div>
+
+              <!-- Sugestões Suspensas -->
+              <div 
+                id="autocompleteList" 
+                class="hidden absolute z-50 left-0 right-0 mt-1.5 bg-white border-2 border-amber-200 rounded-xl shadow-xl max-h-60 overflow-y-auto custom-scroll py-1">
+              </div>
             </div>
 
-            <!-- Sugestões Suspensas -->
-            <div 
-              id="autocompleteList" 
-              class="hidden absolute z-50 left-0 right-0 mt-1.5 bg-white border-2 border-amber-200 rounded-xl shadow-xl max-h-60 overflow-y-auto custom-scroll py-1">
+            <!-- Indicador de Item Selecionado -->
+            <div id="selectedBadge" class="hidden flex items-center justify-between bg-amber-100/70 border border-amber-300 px-3 py-1.5 rounded-lg text-xs">
+              <span class="text-stone-600">Selecionado: <b id="selectedItemName" class="text-amber-950 font-bold"></b></span>
+              <span id="selectedItemMachine" class="text-[10px] bg-white px-2 py-0.5 rounded text-amber-800 font-semibold border border-amber-200"></span>
             </div>
-          </div>
 
-          <!-- Indicador de Item Selecionado -->
-          <div id="selectedBadge" class="hidden flex items-center justify-between bg-amber-100/70 border border-amber-300 px-3 py-1.5 rounded-lg text-xs">
-            <span class="text-stone-600">Selecionado: <b id="selectedItemName" class="text-amber-950 font-bold"></b></span>
-            <span id="selectedItemMachine" class="text-[10px] bg-white px-2 py-0.5 rounded text-amber-800 font-semibold border border-amber-200"></span>
+            <button onclick="addOrder()" class="mt-1 bg-emerald-600 active:bg-emerald-800 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl shadow transition flex items-center justify-center gap-2 text-sm">
+              <i class="fa-solid fa-plus"></i> Inserir Pedido
+            </button>
           </div>
-
-          <button onclick="addOrder()" class="mt-1 bg-emerald-600 active:bg-emerald-800 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl shadow transition flex items-center justify-center gap-2 text-sm">
-            <i class="fa-solid fa-plus"></i> Inserir Pedido
-          </button>
         </div>
-      </div>
 
-      <!-- Fila de Pedidos Ativos -->
-      <div class="hay-card p-4 sm:p-5">
-        <div class="flex items-center justify-between border-b pb-2 mb-3">
-          <div>
-            <h2 class="text-base font-bold text-amber-900 flex items-center gap-2">
-              <i class="fa-solid fa-clipboard-list text-amber-600"></i> Fila de Pedidos
+        <!-- Fila de Pedidos Ativos -->
+        <div class="hay-card p-4 sm:p-5">
+          <div class="flex items-center justify-between border-b pb-2 mb-3">
+            <div>
+              <h2 class="text-base font-bold text-amber-900 flex items-center gap-2">
+                <i class="fa-solid fa-clipboard-list text-amber-600"></i> Fila de Pedidos
+              </h2>
+              <p class="text-[11px] text-stone-500">Ao atingir 100%, o pedido é concluído e sai da lista.</p>
+            </div>
+            <button onclick="clearAllOrders()" class="text-xs text-red-600 hover:underline font-semibold">Limpar Tudo</button>
+          </div>
+
+          <div id="ordersList" class="flex flex-col gap-2.5 max-h-[380px] overflow-y-auto pr-1">
+            <p class="text-stone-400 text-sm text-center py-6">Carregando pedidos...</p>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- COLUNA 2: Máquinas e Insumos (7 cols) -->
+      <section class="lg:col-span-7 flex flex-col gap-5">
+
+        <!-- Visão Geral de Máquinas -->
+        <div class="hay-card p-4 sm:p-5 border-amber-400 bg-amber-50/30">
+          <div class="flex items-center justify-between border-b pb-2 mb-2">
+            <h2 class="text-base font-bold text-amber-950 flex items-center gap-2">
+              <i class="fa-solid fa-industry text-amber-600"></i> Visão Geral das Máquinas
             </h2>
-            <p class="text-[11px] text-stone-500">Ao atingir 100%, o pedido é concluído e sai da lista.</p>
+            <span class="text-xs bg-amber-200 text-amber-900 font-bold px-2 py-0.5 rounded-full" id="machineCountBadge">0 Máquinas</span>
           </div>
-          <button onclick="clearAllOrders()" class="text-xs text-red-600 hover:underline font-semibold">Limpar Tudo</button>
+          <p class="text-[11px] text-stone-500 mb-3">Tudo o que você precisa abastecer em cada equipamento:</p>
+
+          <div id="machinesContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <p class="text-stone-400 text-sm col-span-full py-3 text-center">Nenhuma máquina ocupada.</p>
+          </div>
         </div>
 
-        <div id="ordersList" class="flex flex-col gap-2.5 max-h-[380px] overflow-y-auto pr-1">
-          <p class="text-stone-400 text-sm text-center py-6">Carregando pedidos...</p>
-        </div>
-      </div>
-
-    </section>
-
-    <!-- COLUNA 2: Máquinas e Insumos (7 cols) -->
-    <section class="lg:col-span-7 flex flex-col gap-5">
-
-      <!-- Visão Geral de Máquinas -->
-      <div class="hay-card p-4 sm:p-5 border-amber-400 bg-amber-50/30">
-        <div class="flex items-center justify-between border-b pb-2 mb-2">
-          <h2 class="text-base font-bold text-amber-950 flex items-center gap-2">
-            <i class="fa-solid fa-industry text-amber-600"></i> Visão Geral das Máquinas
+        <!-- Subprodutos Intermediários -->
+        <div class="hay-card p-4 sm:p-5 border-amber-300">
+          <h2 class="text-base font-bold text-amber-900 flex items-center gap-2 mb-1">
+            <i class="fa-solid fa-gears text-amber-600"></i> Subprodutos Faltando
           </h2>
-          <span class="text-xs bg-amber-200 text-amber-900 font-bold px-2 py-0.5 rounded-full" id="machineCountBadge">0 Máquinas</span>
+          <p class="text-[11px] text-stone-500 mb-3">Itens que precisam ser feitos para destravar pratos maiores.</p>
+          <div id="intermediatesList" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <p class="text-stone-400 text-sm col-span-full py-2 text-center">Nenhum subproduto pendente.</p>
+          </div>
         </div>
-        <p class="text-[11px] text-stone-500 mb-3">Tudo o que você precisa abastecer em cada equipamento:</p>
 
-        <div id="machinesContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <p class="text-stone-400 text-sm col-span-full py-3 text-center">Nenhuma máquina ocupada.</p>
+        <!-- Matérias-Primas Básicas -->
+        <div class="hay-card p-4 sm:p-5 border-emerald-300 bg-emerald-50/20">
+          <h2 class="text-base font-bold text-emerald-950 flex items-center gap-2 mb-1">
+            <i class="fa-solid fa-seedling text-emerald-600"></i> Matérias-Primas Pendentes (Lavoura/Animais)
+          </h2>
+          <p class="text-[11px] text-stone-500 mb-3">Total que você ainda precisa plantar ou colher.</p>
+          <div id="rawMaterialsList" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <p class="text-stone-400 text-sm col-span-full py-3 text-center">Tudo pronto!</p>
+          </div>
         </div>
-      </div>
 
-      <!-- Subprodutos Intermediários -->
-      <div class="hay-card p-4 sm:p-5 border-amber-300">
-        <h2 class="text-base font-bold text-amber-900 flex items-center gap-2 mb-1">
-          <i class="fa-solid fa-gears text-amber-600"></i> Subprodutos Faltando
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MODAL: GERENCIAR / CADASTRAR PRODUTOS NO FIRESTORE -->
+  <div id="productsModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="hay-card w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="bg-amber-600 text-white px-4 sm:px-5 py-3 flex items-center justify-between">
+        <h2 class="font-bold text-sm sm:text-base flex items-center gap-2">
+          <i class="fa-solid fa-book-open"></i> Gerenciar Catálogo de Produtos
         </h2>
-        <p class="text-[11px] text-stone-500 mb-3">Itens que precisam ser feitos para destravar pratos maiores.</p>
-        <div id="intermediatesList" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <p class="text-stone-400 text-sm col-span-full py-2 text-center">Nenhum subproduto pendente.</p>
-        </div>
+        <button onclick="closeProductsModal()" class="text-amber-100 hover:text-white text-lg px-2">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
       </div>
 
-      <!-- Matérias-Primas Básicas -->
-      <div class="hay-card p-4 sm:p-5 border-emerald-300 bg-emerald-50/20">
-        <h2 class="text-base font-bold text-emerald-950 flex items-center gap-2 mb-1">
-          <i class="fa-solid fa-seedling text-emerald-600"></i> Matérias-Primas Pendentes (Lavoura/Animais)
-        </h2>
-        <p class="text-[11px] text-stone-500 mb-3">Total que você ainda precisa plantar ou colher.</p>
-        <div id="rawMaterialsList" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          <p class="text-stone-400 text-sm col-span-full py-3 text-center">Tudo pronto!</p>
+      <div class="p-4 sm:p-5 overflow-y-auto custom-scroll grid grid-cols-1 lg:grid-cols-12 gap-5">
+        
+        <!-- Formulário de Cadastro / Edição -->
+        <form id="productForm" onsubmit="saveProduct(event)" class="lg:col-span-6 flex flex-col gap-3 bg-amber-50/50 p-4 rounded-xl border border-amber-200">
+          <div class="flex items-center justify-between border-b border-amber-200 pb-2">
+            <h3 id="productFormTitle" class="font-bold text-sm text-amber-900">Novo Produto</h3>
+            <button type="button" id="cancelEditBtn" onclick="resetProductForm()" class="hidden text-xs text-stone-500 hover:text-stone-800 underline">Cancelar edição</button>
+          </div>
+
+          <div class="grid grid-cols-4 gap-2">
+            <div class="col-span-3">
+              <label class="block text-[11px] font-bold uppercase text-amber-800 mb-1">Nome do Produto</label>
+              <input type="text" id="prodNameInput" required placeholder="Ex: Suco de Uva" class="w-full text-xs sm:text-sm border-2 border-amber-200 rounded-lg p-2 bg-white focus:border-amber-500 focus:outline-none">
+            </div>
+            <div class="col-span-1">
+              <label class="block text-[11px] font-bold uppercase text-amber-800 mb-1">Emoji</label>
+              <input type="text" id="prodIconInput" value="📦" maxlength="4" class="w-full text-center text-sm border-2 border-amber-200 rounded-lg p-2 bg-white focus:border-amber-500 focus:outline-none">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold uppercase text-amber-800 mb-1">Tipo</label>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <label class="flex items-center gap-2 bg-white border-2 border-amber-200 rounded-lg p-2 cursor-pointer">
+                <input type="radio" name="prodType" value="machine" checked onchange="toggleProductType()">
+                <span class="font-semibold">Item de Máquina</span>
+              </label>
+              <label class="flex items-center gap-2 bg-white border-2 border-amber-200 rounded-lg p-2 cursor-pointer">
+                <input type="radio" name="prodType" value="raw" onchange="toggleProductType()">
+                <span class="font-semibold">Matéria-Prima</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="machineFieldsContainer" class="flex flex-col gap-3">
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-amber-800 mb-1">Máquina</label>
+              <input type="text" id="prodMachineInput" list="machinesDatalist" placeholder="Ex: Prensa de Suco" class="w-full text-xs sm:text-sm border-2 border-amber-200 rounded-lg p-2 bg-white focus:border-amber-500 focus:outline-none">
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-[11px] font-bold uppercase text-amber-800">Ingredientes</label>
+                <button type="button" onclick="addIngredientRow()" class="text-xs font-bold text-emerald-700 hover:underline">
+                  <i class="fa-solid fa-plus"></i> Ingrediente
+                </button>
+              </div>
+              <div id="ingredientsRowsContainer" class="flex flex-col gap-2"></div>
+              <p class="text-[10px] text-stone-500 mt-1">Se um ingrediente ainda não existir, cadastre-o primeiro (como matéria-prima ou item de máquina).</p>
+            </div>
+          </div>
+
+          <button type="submit" id="saveProductBtn" class="mt-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm shadow transition">
+            <i class="fa-solid fa-floppy-disk mr-1"></i> Salvar no Banco de Dados
+          </button>
+        </form>
+
+        <!-- Lista de Produtos Cadastrados -->
+        <div class="lg:col-span-6 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <input type="text" id="catalogFilterInput" oninput="renderProductsManagerList()" placeholder="Filtrar produtos salvos..." class="w-full text-xs sm:text-sm border-2 border-amber-200 rounded-lg p-2 bg-white focus:border-amber-500 focus:outline-none">
+            <span id="catalogCountBadge" class="shrink-0 text-xs font-bold bg-amber-100 text-amber-900 px-2.5 py-1.5 rounded-lg">0 itens</span>
+          </div>
+
+          <div id="productsManagerList" class="flex flex-col gap-2 max-h-[380px] overflow-y-auto custom-scroll pr-1">
+            <p class="text-xs text-stone-400 text-center py-6">Nenhum produto no catálogo.</p>
+          </div>
         </div>
+
       </div>
+    </div>
+  </div>
 
-    </section>
+  <!-- Datalists compartilhados para o formulário de produtos -->
+  <datalist id="machinesDatalist"></datalist>
+  <datalist id="allProductsDatalist"></datalist>
 
-  </main>
   <script>
     // ==========================================
-    // 1. CONFIGURAÇÃO DO FIREBASE (INSIRA SUAS CHAVES)
+    // 1. CONFIGURAÇÃO DO FIREBASE
     // ==========================================
     const firebaseConfig = {
       apiKey: "AIzaSyC3tuxMBosVWyXuFUl_OpGxWVpamTDoJMA",
@@ -224,20 +383,22 @@
 
     firebase.initializeApp(firebaseConfig);
     const db = firebase.firestore();
-    const ordersCol = db.collection("orders");
+    const auth = firebase.auth();
+    const productsCol = db.collection("products");
 
-    // Autenticação anônima para segurança
-    firebase.auth().signInAnonymously().catch(err => console.error("Erro auth anônima:", err));
+    let ordersCol = null;
+    let currentUser = null;
+    let unsubscribeOrders = null;
+    let unsubscribeProducts = null;
 
     // ==========================================
-    // 2. BANCO DE DADOS DE RECEITAS
+    // 2. CATÁLOGO INICIAL (usado apenas na importação inicial para o Firestore)
     // ==========================================
-    const DB = {
+    const INITIAL_PRODUCTS = {
       "Abacaxi": { icon: "🍍", machine: null, ingredients: null },
       "Abóbora": { icon: "🎃", machine: null, ingredients: null },
       "Alface": { icon: "🥬", machine: null, ingredients: null },
       "Algodão": { icon: "☁️", machine: null, ingredients: null },
-      "Alho": { icon: "🧄", machine: null, ingredients: null },
       "Almofada Calmante": { icon: "🛋️", machine: "Máquina de Costura", ingredients: { "Tecido de Algodão": 2, "Trigo": 5, "Camomila": 5 } },
       "Amora": { icon: "🫐", machine: null, ingredients: null },
       "Anel de Diamantes": { icon: "💍", machine: "Joalheiro", ingredients: { "Barra de Ouro": 2, "Barra de Platina": 2, "Diamante": 1 } },
@@ -326,7 +487,6 @@
       "Nata": { icon: "🥛", machine: "Fábrica de Laticínios", ingredients: { "Leite": 1 } },
       "Ovo": { icon: "🥚", machine: null, ingredients: null },
       "Panqueca": { icon: "🥞", machine: "Churrasqueira", ingredients: { "Ovo": 3, "Açúcar Mascavo": 1 } },
-      "Pão de Alho": { icon: "🍞", machine: "Churrasqueira", ingredients: { "Pão": 2, "Manteiga": 1, "Alho": 4 } },
       "Peixe e Fritas": { icon: "🍟", machine: "Churrasqueira", ingredients: { "Filé de Peixe": 2, "Batata": 3 } },
       "Pena de Pato": { icon: "🪶", machine: null, ingredients: null },
       "Perneiras de Lã": { icon: "👖", machine: "Máquina de Costura", ingredients: { "Tecido de Algodão": 1, "Lã": 3 } },
@@ -391,17 +551,374 @@
       "Pirulito": { icon: "🍭", machine: "Máquina de Doce", ingredients: { "Xarope": 1, "Morango": 2, "Cereja": 1 } },
       "Manta": { icon: "👕", machine: "Máquina de Costura", ingredients: { "Tecido de Algodão": 3, "Pena de Pato": 5, "Abóbora": 1 } },
       "Salada com Queijo": { icon: "🥗", machine: "Balcão de Saladas", ingredients: { "Alface": 3, "Queijo de Cabra": 2, "Tomates Assados": 1, "Azeitonas": 2 } },
-      "Salada de Feijão": { icon: "🥗", machine: "Balcão de Saladas", ingredients: { "Alface": 2, "Feijões Pretos": 3, "Tomate": 1, "Milho": 1 } },
-      "Gominhas": { icon: "🍭", machine: "Máquina de Doce", ingredients: { "Geleia de Framboesa": 1, "Geleia de Amora": 1, "Açúcar Refinado": 1} },
-      "Azeite": { icon: "🫒", machine: "Máquina de Molhos", ingredients: { "Azeitonas": 3} }
+      "Salada de Feijão": { icon: "🥗", machine: "Balcão de Saladas", ingredients: { "Alface": 2, "Feijões Pretos": 3, "Tomate": 1, "Milho": 1 } }
     };
 
+    // DB agora é carregado em tempo real do Firestore (coleção "products")
+    let DB = {};
     let orders = [];
     let selectedItemKey = null;
     let focusedIndex = -1;
+    let editingOriginalName = null;
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
 
     // ==========================================
-    // 3. AUTOCOMPLETE INTELIGENTE
+    // 3. AUTENTICAÇÃO COM GOOGLE
+    // ==========================================
+    async function loginWithGoogle() {
+      const errorEl = document.getElementById("loginErrorMsg");
+      errorEl.classList.add("hidden");
+
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+
+      try {
+        await auth.signInWithPopup(provider);
+      } catch (err) {
+        console.error("Erro login Google:", err);
+        let msg = "Não foi possível entrar com o Google.";
+        if (err.code === "auth/popup-closed-by-user") {
+          msg = "O login foi cancelado antes de concluir.";
+        } else if (err.code === "auth/unauthorized-domain") {
+          msg = "Domínio não autorizado no Firebase Authentication. Adicione este domínio em Authentication > Configurações > Domínios autorizados.";
+        } else if (err.code === "auth/operation-not-supported-in-this-environment") {
+          msg = "O login com Google precisa ser executado em HTTPS ou localhost (não funciona direto via arquivo file://).";
+        }
+        errorEl.textContent = msg;
+        errorEl.classList.remove("hidden");
+      }
+    }
+
+    async function logout() {
+      await auth.signOut();
+    }
+
+    auth.onAuthStateChanged(user => {
+      document.getElementById("loadingScreen").classList.add("hidden");
+
+      if (unsubscribeOrders) { unsubscribeOrders(); unsubscribeOrders = null; }
+      if (unsubscribeProducts) { unsubscribeProducts(); unsubscribeProducts = null; }
+
+      if (!user) {
+        currentUser = null;
+        ordersCol = null;
+        orders = [];
+        DB = {};
+        document.getElementById("appContainer").classList.add("hidden");
+        document.getElementById("loginScreen").classList.remove("hidden");
+        return;
+      }
+
+      currentUser = user;
+      document.getElementById("loginScreen").classList.add("hidden");
+      document.getElementById("appContainer").classList.remove("hidden");
+
+      const avatarEl = document.getElementById("userAvatar");
+      if (user.photoURL) {
+        avatarEl.src = user.photoURL;
+        avatarEl.classList.remove("hidden");
+      } else {
+        avatarEl.classList.add("hidden");
+      }
+      document.getElementById("userNameBadge").textContent = user.displayName || user.email || "Conta Google";
+
+      // Pedidos isolados por usuário autenticado
+      ordersCol = db.collection("users").doc(user.uid).collection("orders");
+
+      // Escuta o catálogo de produtos no Firestore
+      unsubscribeProducts = productsCol.onSnapshot(snapshot => {
+        const nextDB = {};
+        snapshot.forEach(doc => {
+          const data = doc.data();
+          const name = data.name || doc.id;
+          nextDB[name] = {
+            icon: data.icon || "📦",
+            machine: data.machine || null,
+            ingredients: data.ingredients || null
+          };
+        });
+        DB = nextDB;
+
+        const isEmpty = Object.keys(DB).length === 0;
+        document.getElementById("emptyCatalogBanner").classList.toggle("hidden", !isEmpty);
+
+        populateCategories();
+        render();
+        renderProductsManagerList();
+      }, err => {
+        console.error("Erro ao carregar catálogo:", err);
+        document.getElementById("syncIndicator").innerHTML = `<i class="fa-solid fa-circle-exclamation text-red-400"></i> Erro Catálogo`;
+      });
+
+      // Escuta a fila de pedidos do usuário no Firestore
+      unsubscribeOrders = ordersCol.onSnapshot(snapshot => {
+        orders = [];
+        snapshot.forEach(doc => {
+          orders.push({ id: doc.id, ...doc.data() });
+        });
+        orders.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        document.getElementById("syncIndicator").innerHTML = `<i class="fa-solid fa-circle text-[9px] text-emerald-400 animate-pulse"></i> Sincronizado`;
+        render();
+      }, err => {
+        console.error("Erro ao carregar pedidos:", err);
+        document.getElementById("syncIndicator").innerHTML = `<i class="fa-solid fa-circle-exclamation text-red-400"></i> Sem Permissão`;
+      });
+    });
+
+    // ==========================================
+    // 4. IMPORTAÇÃO INICIAL E GERENCIADOR DE PRODUTOS
+    // ==========================================
+    async function seedInitialProducts() {
+      const entries = Object.entries(INITIAL_PRODUCTS);
+      if (entries.length === 0) return;
+
+      const btn = document.getElementById("seedBtnBanner");
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Importando...`;
+      }
+
+      try {
+        const chunkSize = 400;
+        for (let i = 0; i < entries.length; i += chunkSize) {
+          const chunk = entries.slice(i, i + chunkSize);
+          const batch = db.batch();
+          chunk.forEach(([name, data]) => {
+            batch.set(productsCol.doc(name), {
+              name,
+              icon: data.icon || "📦",
+              machine: data.machine || null,
+              ingredients: data.ingredients || null
+            });
+          });
+          await batch.commit();
+        }
+        alert("Catálogo inicial importado para o Firestore com sucesso!");
+      } catch (err) {
+        console.error("Erro ao importar catálogo:", err);
+        alert("Erro ao importar catálogo. Verifique se seu e-mail está autorizado nas regras de escrita da coleção 'products'.");
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i> Importar Catálogo Inicial`;
+        }
+      }
+    }
+
+    function openProductsModal() {
+      resetProductForm();
+      renderProductsManagerList();
+      document.getElementById("productsModal").classList.remove("hidden");
+    }
+
+    function closeProductsModal() {
+      document.getElementById("productsModal").classList.add("hidden");
+    }
+
+    function toggleProductType() {
+      const type = document.querySelector('input[name="prodType"]:checked').value;
+      const container = document.getElementById("machineFieldsContainer");
+      if (type === "raw") {
+        container.classList.add("hidden");
+      } else {
+        container.classList.remove("hidden");
+        if (document.getElementById("ingredientsRowsContainer").children.length === 0) {
+          addIngredientRow();
+        }
+      }
+    }
+
+    function addIngredientRow(ingName = "", ingQty = 1) {
+      const container = document.getElementById("ingredientsRowsContainer");
+      const row = document.createElement("div");
+      row.className = "ingredient-row grid grid-cols-12 gap-1.5 items-center";
+      row.innerHTML = `
+        <input type="text" list="allProductsDatalist" value="${escapeHtml(ingName)}" placeholder="Ingrediente" class="ing-name-input col-span-8 text-xs border-2 border-amber-200 rounded-lg p-1.5 bg-white focus:border-amber-500 focus:outline-none">
+        <input type="number" min="1" max="99" value="${ingQty}" class="ing-qty-input col-span-3 text-xs text-center font-bold border-2 border-amber-200 rounded-lg p-1.5 bg-white focus:border-amber-500 focus:outline-none">
+        <button type="button" onclick="this.parentElement.remove()" class="col-span-1 text-stone-400 hover:text-red-600 text-sm text-center" title="Remover ingrediente">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      `;
+      container.appendChild(row);
+    }
+
+    function resetProductForm() {
+      editingOriginalName = null;
+      document.getElementById("productFormTitle").textContent = "Novo Produto";
+      document.getElementById("cancelEditBtn").classList.add("hidden");
+      document.getElementById("prodNameInput").value = "";
+      document.getElementById("prodIconInput").value = "📦";
+      document.getElementById("prodMachineInput").value = "";
+      document.querySelector('input[name="prodType"][value="machine"]').checked = true;
+      document.getElementById("ingredientsRowsContainer").innerHTML = "";
+      addIngredientRow();
+      toggleProductType();
+    }
+
+    function editProduct(name) {
+      const data = DB[name];
+      if (!data) return;
+
+      editingOriginalName = name;
+      document.getElementById("productFormTitle").textContent = `Editando: ${name}`;
+      document.getElementById("cancelEditBtn").classList.remove("hidden");
+      document.getElementById("prodNameInput").value = name;
+      document.getElementById("prodIconInput").value = data.icon || "📦";
+
+      if (data.machine) {
+        document.querySelector('input[name="prodType"][value="machine"]').checked = true;
+        document.getElementById("prodMachineInput").value = data.machine;
+        const container = document.getElementById("ingredientsRowsContainer");
+        container.innerHTML = "";
+        if (data.ingredients) {
+          Object.entries(data.ingredients).forEach(([ing, qty]) => addIngredientRow(ing, qty));
+        } else {
+          addIngredientRow();
+        }
+      } else {
+        document.querySelector('input[name="prodType"][value="raw"]').checked = true;
+        document.getElementById("prodMachineInput").value = "";
+        document.getElementById("ingredientsRowsContainer").innerHTML = "";
+      }
+      toggleProductType();
+    }
+
+    async function saveProduct(event) {
+      event.preventDefault();
+
+      const name = document.getElementById("prodNameInput").value.trim();
+      const icon = document.getElementById("prodIconInput").value.trim() || "📦";
+      const type = document.querySelector('input[name="prodType"]:checked').value;
+
+      if (!name) {
+        alert("Informe o nome do produto.");
+        return;
+      }
+      if (name.includes("/")) {
+        alert("O nome do produto não pode conter barra (/).");
+        return;
+      }
+
+      let machine = null;
+      let ingredients = null;
+
+      if (type === "machine") {
+        machine = document.getElementById("prodMachineInput").value.trim();
+        if (!machine) {
+          alert("Informe a máquina onde o produto é fabricado.");
+          return;
+        }
+
+        ingredients = {};
+        const rows = document.querySelectorAll("#ingredientsRowsContainer .ingredient-row");
+        rows.forEach(row => {
+          const ingName = row.querySelector(".ing-name-input").value.trim();
+          const ingQty = parseInt(row.querySelector(".ing-qty-input").value) || 0;
+          if (ingName && ingQty > 0) {
+            ingredients[ingName] = (ingredients[ingName] || 0) + ingQty;
+          }
+        });
+
+        if (Object.keys(ingredients).length === 0) {
+          alert("Adicione pelo menos 1 ingrediente válido.");
+          return;
+        }
+      }
+
+      try {
+        const batch = db.batch();
+        if (editingOriginalName && editingOriginalName !== name) {
+          batch.delete(productsCol.doc(editingOriginalName));
+        }
+        batch.set(productsCol.doc(name), {
+          name,
+          icon,
+          machine,
+          ingredients
+        });
+        await batch.commit();
+        resetProductForm();
+      } catch (err) {
+        console.error("Erro ao salvar produto:", err);
+        alert("Sem permissão ou erro ao salvar produto. Verifique as regras do Firestore para a coleção 'products'.");
+      }
+    }
+
+    async function deleteProduct(name) {
+      if (!confirm(`Deseja excluir "${name}" do catálogo?`)) return;
+      try {
+        await productsCol.doc(name).delete();
+        if (editingOriginalName === name) resetProductForm();
+      } catch (err) {
+        console.error("Erro ao excluir produto:", err);
+        alert("Sem permissão ou erro ao excluir produto.");
+      }
+    }
+
+    function renderProductsManagerList() {
+      const listEl = document.getElementById("productsManagerList");
+      const filterText = normalize(document.getElementById("catalogFilterInput").value.trim());
+      const keys = Object.keys(DB).sort((a, b) => a.localeCompare(b, "pt-BR"));
+
+      document.getElementById("catalogCountBadge").textContent = `${keys.length} iten${keys.length === 1 ? "" : "s"}`;
+
+      const filtered = keys.filter(k => {
+        if (!filterText) return true;
+        const mach = DB[k].machine ? normalize(DB[k].machine) : "materia-prima";
+        return normalize(k).includes(filterText) || mach.includes(filterText);
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-stone-400 text-center py-6">Nenhum produto encontrado.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(key => {
+        const item = DB[key];
+        const ingSummary = item.ingredients
+          ? Object.entries(item.ingredients).map(([n, q]) => `${q}x ${n}`).join(", ")
+          : "Matéria-prima básica";
+        return `
+          <div class="flex items-center justify-between gap-2 bg-white p-2.5 rounded-xl border border-amber-200">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-xl shrink-0">${escapeHtml(item.icon)}</span>
+              <div class="min-w-0">
+                <p class="font-bold text-xs text-stone-800 truncate">${escapeHtml(key)}</p>
+                <p class="text-[10px] text-amber-700 font-semibold truncate">${escapeHtml(item.machine || "Lavoura / Animais / Mina")}</p>
+                <p class="text-[10px] text-stone-400 truncate">${escapeHtml(ingSummary)}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" data-action="edit" data-name="${escapeHtml(key)}" class="p-1.5 text-amber-700 hover:bg-amber-100 rounded-lg text-xs" title="Editar">
+                <i class="fa-solid fa-pen"></i>
+              </button>
+              <button type="button" data-action="delete" data-name="${escapeHtml(key)}" class="p-1.5 text-stone-400 hover:text-red-600 hover:bg-red-50 rounded-lg text-xs" title="Excluir">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    document.getElementById("productsManagerList").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) return;
+      const name = btn.dataset.name;
+      if (btn.dataset.action === "edit") editProduct(name);
+      else if (btn.dataset.action === "delete") deleteProduct(name);
+    });
+
+    // ==========================================
+    // 5. AUTOCOMPLETE INTELIGENTE
     // ==========================================
     const searchInput = document.getElementById("productSearchInput");
     const autocompleteList = document.getElementById("autocompleteList");
@@ -413,11 +930,13 @@
 
     function getCraftableItems() {
       const selectedMachine = document.getElementById("categorySelect").value;
-      return Object.keys(DB).filter(key => {
-        if (!DB[key].machine) return false;
-        if (selectedMachine !== "all" && DB[key].machine !== selectedMachine) return false;
-        return true;
-      });
+      return Object.keys(DB)
+        .filter(key => {
+          if (!DB[key].machine) return false;
+          if (selectedMachine !== "all" && DB[key].machine !== selectedMachine) return false;
+          return true;
+        })
+        .sort((a, b) => a.localeCompare(b, "pt-BR"));
     }
 
     function renderAutocompleteSuggestions(filterText = "") {
@@ -439,16 +958,16 @@
 
       autocompleteList.innerHTML = matches.map((key, index) => `
         <div 
-          data-item="${key}" 
+          data-item="${escapeHtml(key)}" 
           data-index="${index}"
           class="suggestion-item flex items-center justify-between px-3 py-2 cursor-pointer hover:bg-amber-100/70 border-b border-stone-100 last:border-0 transition"
         >
           <div class="flex items-center gap-2">
-            <span class="text-xl">${DB[key].icon}</span>
-            <span class="font-semibold text-xs sm:text-sm text-stone-800">${key}</span>
+            <span class="text-xl">${escapeHtml(DB[key].icon)}</span>
+            <span class="font-semibold text-xs sm:text-sm text-stone-800">${escapeHtml(key)}</span>
           </div>
           <span class="text-[10px] text-stone-500 bg-stone-100 px-2 py-0.5 rounded-full border border-stone-200">
-            ${DB[key].machine}
+            ${escapeHtml(DB[key].machine)}
           </span>
         </div>
       `).join("");
@@ -537,7 +1056,7 @@
     });
 
     // ==========================================
-    // 4. OPERAÇÕES DE PEDIDOS COM REMOÇÃO AUTOMÁTICA
+    // 6. OPERAÇÕES DE PEDIDOS COM REMOÇÃO AUTOMÁTICA
     // ==========================================
     function adjustOrderQty(amount) {
       const input = document.getElementById("orderItemQty");
@@ -548,27 +1067,42 @@
 
     function populateCategories() {
       const select = document.getElementById("categorySelect");
-      const machines = [...new Set(Object.values(DB).map(i => i.machine).filter(Boolean))];
+      const currentVal = select.value;
+      const machines = [...new Set(Object.values(DB).map(i => i.machine).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+
+      select.innerHTML = `<option value="all">Todas as Máquinas</option>`;
       machines.forEach(m => {
         const opt = document.createElement("option");
         opt.value = m;
         opt.textContent = m;
         select.appendChild(opt);
       });
+      if (currentVal === "all" || machines.includes(currentVal)) {
+        select.value = currentVal;
+      }
 
-      select.addEventListener("change", () => {
-        if (!searchInput.value.trim()) renderAutocompleteSuggestions("");
-      });
+      // Atualiza datalists para o modal de produtos
+      document.getElementById("machinesDatalist").innerHTML = machines
+        .map(m => `<option value="${escapeHtml(m)}">`)
+        .join("");
+
+      const allNames = Object.keys(DB).sort((a, b) => a.localeCompare(b, "pt-BR"));
+      document.getElementById("allProductsDatalist").innerHTML = allNames
+        .map(n => `<option value="${escapeHtml(n)}">`)
+        .join("");
     }
 
-    // Coleta todos os níveis de subprodutos em pós-ordem (subprodutos antes do item principal)
+    document.getElementById("categorySelect").addEventListener("change", () => {
+      if (!searchInput.value.trim()) renderAutocompleteSuggestions("");
+    });
+
     function collectItemsWithSubproducts(rootItem, rootQty) {
       const orderedMap = new Map();
 
       function traverse(itemName, count, path = new Set()) {
         if (count <= 0 || path.has(itemName)) return;
         const data = DB[itemName];
-        if (!data || !data.machine) return; // Somente itens fabricáveis entram na fila de pedidos
+        if (!data || !data.machine) return;
 
         path.add(itemName);
         if (data.ingredients) {
@@ -586,6 +1120,8 @@
     }
 
     async function addOrder() {
+      if (!ordersCol) return;
+
       let itemNameToAdd = selectedItemKey;
 
       if (!itemNameToAdd && searchInput.value.trim()) {
@@ -626,13 +1162,13 @@
 
       await batch.commit();
 
-      // Retorna o campo Qtd para 1 após adicionar qualquer produto
       document.getElementById("orderItemQty").value = 1;
       clearSearch();
     }
 
-    // Remove ou reduz proporcionalmente todos os subprodutos quando o pedido principal é concluído ou apagado
     function finalizeOrderWithSubproducts(order, isConcluding) {
+      if (!ordersCol) return;
+
       const stateByItem = new Map();
       orders.forEach(o => {
         stateByItem.set(o.item, {
@@ -694,7 +1230,6 @@
         }
       });
 
-      // Aplica animação de saída nos cards que serão removidos
       deletedIds.forEach(cardId => {
         const cardElement = document.getElementById(`order-card-${cardId}`);
         if (cardElement) {
@@ -712,23 +1247,22 @@
       }, delay);
     }
 
-    // AQUI OCORRE A CONVERSÃO E REMOÇÃO QUANDO ATINGE 100%
     async function updateInProduction(id, delta) {
+      if (!ordersCol) return;
       const order = orders.find(o => o.id === id);
       if (!order) return;
 
       const newVal = Math.max(0, order.inProduction + delta);
 
-      // Se atingiu o total de pedidos, remove ele e seus subprodutos com animação
       if (newVal >= order.totalQty) {
         finalizeOrderWithSubproducts(order, true);
       } else {
-        // Se ainda não concluiu, apenas atualiza o progresso
         await ordersCol.doc(id).update({ inProduction: newVal });
       }
     }
 
     async function removeOrder(id) {
+      if (!ordersCol) return;
       const order = orders.find(o => o.id === id);
       if (!order) {
         await ordersCol.doc(id).delete();
@@ -738,32 +1272,15 @@
     }
 
     async function clearAllOrders() {
-      if (orders.length === 0) return;
+      if (!ordersCol || orders.length === 0) return;
       const batch = db.batch();
       orders.forEach(o => batch.delete(ordersCol.doc(o.id)));
       await batch.commit();
     }
 
     // ==========================================
-    // 5. CÁLCULOS E SINCRONIZAÇÃO
+    // 7. CÁLCULOS E RENDERIZAÇÃO
     // ==========================================
-    ordersCol.onSnapshot(snapshot => {
-      orders = [];
-      snapshot.forEach(doc => {
-        orders.push({ id: doc.id, ...doc.data() });
-      });
-      // Mantém a fila ordenada para que subprodutos fiquem antes do item principal
-      orders.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-      render();
-    }, err => {
-      console.error(err);
-      document.getElementById("syncIndicator").innerHTML = `<i class="fa-solid fa-circle-exclamation text-red-400"></i> Desconectado`;
-    });
-
-    window.onload = () => {
-      populateCategories();
-    };
-
     function calculateRequirements() {
       const rawTotals = {};
       const intermediateTotals = {};
@@ -777,8 +1294,6 @@
         machineWorkload[machine][item] = (machineWorkload[machine][item] || 0) + count;
       }
 
-      // Como os subprodutos agora também estão na fila (orders),
-      // cada pedido contabiliza a si próprio na máquina e apenas suas matérias-primas diretas (evitando dupla contagem).
       orders.forEach(order => {
         const remaining = order.totalQty - order.inProduction;
         if (remaining <= 0) return;
@@ -798,17 +1313,14 @@
             if (!ingData) continue;
 
             if (!ingData.ingredients) {
-              // Matéria-prima básica
               rawTotals[ingName] = (rawTotals[ingName] || 0) + (ingQty * remaining);
             } else {
-              // Subproduto exigido por este pedido
               demandedAsSubproduct[ingName] = (demandedAsSubproduct[ingName] || 0) + (ingQty * remaining);
             }
           }
         }
       });
 
-      // Subprodutos Faltando: apenas os demandados por outros itens da fila e que ainda estão pendentes na fila
       for (const [subItem, demandedQty] of Object.entries(demandedAsSubproduct)) {
         const pendingQty = remainingInOrders[subItem] || 0;
         const missingQty = Math.min(demandedQty, pendingQty);
@@ -841,10 +1353,10 @@
                   <span class="text-2xl">${DB[o.item]?.icon || '📦'}</span>
                   <div>
                     <div class="flex items-center gap-1.5 flex-wrap">
-                      <h3 class="font-bold text-xs sm:text-sm text-amber-950">${o.item}</h3>
+                      <h3 class="font-bold text-xs sm:text-sm text-amber-950">${escapeHtml(o.item)}</h3>
                       ${subBadge}
                     </div>
-                    <p class="text-[10px] text-stone-500">${DB[o.item]?.machine || 'Máquina'}</p>
+                    <p class="text-[10px] text-stone-500">${escapeHtml(DB[o.item]?.machine || 'Máquina')}</p>
                   </div>
                 </div>
                 <div class="flex items-center gap-2">
@@ -885,7 +1397,7 @@
           const tasks = machineWorkload[mach];
           const taskItems = Object.entries(tasks).map(([item, qty]) => `
             <div class="flex items-center justify-between py-1 border-b border-stone-100 last:border-0 text-xs">
-              <span class="text-stone-700">${DB[item]?.icon || '📦'} ${item}</span>
+              <span class="text-stone-700">${DB[item]?.icon || '📦'} ${escapeHtml(item)}</span>
               <span class="font-black text-amber-900 bg-amber-100 px-2 py-0.5 rounded text-[11px]">x${qty}</span>
             </div>
           `).join("");
@@ -894,7 +1406,7 @@
             <div class="bg-white rounded-xl p-3 border border-amber-200 shadow-sm flex flex-col justify-between">
               <div>
                 <h4 class="font-bold text-[11px] uppercase tracking-wider text-amber-800 flex items-center gap-1.5 pb-1.5 mb-1.5 border-b border-amber-100">
-                  <i class="fa-solid fa-gears text-amber-500"></i> ${mach}
+                  <i class="fa-solid fa-gears text-amber-500"></i> ${escapeHtml(mach)}
                 </h4>
                 <div class="flex flex-col gap-0.5">
                   ${taskItems}
@@ -916,8 +1428,8 @@
             <div class="flex items-center gap-2">
               <span class="text-xl">${DB[key]?.icon || '⚙️'}</span>
               <div>
-                <p class="font-semibold text-xs text-stone-800">${key}</p>
-                <p class="text-[9px] text-stone-400">${DB[key].machine}</p>
+                <p class="font-semibold text-xs text-stone-800">${escapeHtml(key)}</p>
+                <p class="text-[9px] text-stone-400">${escapeHtml(DB[key]?.machine || '')}</p>
               </div>
             </div>
             <span class="text-xs font-black text-amber-900 bg-amber-100 px-2 py-0.5 rounded-md">${intermediateTotals[key]}</span>
@@ -935,7 +1447,7 @@
           <div class="flex items-center justify-between bg-white p-2 rounded-xl border border-emerald-200 shadow-sm">
             <div class="flex items-center gap-1.5">
               <span class="text-xl">${DB[key]?.icon || '🌱'}</span>
-              <span class="font-medium text-xs text-stone-700">${key}</span>
+              <span class="font-medium text-xs text-stone-700">${escapeHtml(key)}</span>
             </div>
             <span class="text-xs font-black text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md">${rawTotals[key]}</span>
           </div>
