@@ -83,7 +83,7 @@
         <span>Entrar com Google</span>
       </button>
 
-      <p id="loginErrorMsg" class="hidden mt-4 text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg p-2.5 font-medium"></p>
+      <p id="loginErrorMsg" class="hidden mt-4 text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg p-2.5 font-medium break-words"></p>
     </div>
   </div>
 
@@ -570,7 +570,7 @@
         .replace(/'/g, "&#39;");
     }
 
-// ==========================================
+    // ==========================================
     // 3. AUTENTICAÇÃO COM GOOGLE
     // ==========================================
     function showLoginError(err) {
@@ -624,6 +624,82 @@
         showLoginError(err);
       }
     }
+
+    async function logout() {
+      await auth.signOut();
+    }
+
+    auth.onAuthStateChanged(user => {
+      document.getElementById("loadingScreen").classList.add("hidden");
+
+      if (unsubscribeOrders) { unsubscribeOrders(); unsubscribeOrders = null; }
+      if (unsubscribeProducts) { unsubscribeProducts(); unsubscribeProducts = null; }
+
+      if (!user) {
+        currentUser = null;
+        ordersCol = null;
+        orders = [];
+        DB = {};
+        document.getElementById("appContainer").classList.add("hidden");
+        document.getElementById("loginScreen").classList.remove("hidden");
+        return;
+      }
+
+      currentUser = user;
+      document.getElementById("loginScreen").classList.add("hidden");
+      document.getElementById("appContainer").classList.remove("hidden");
+
+      const avatarEl = document.getElementById("userAvatar");
+      if (user.photoURL) {
+        avatarEl.src = user.photoURL;
+        avatarEl.classList.remove("hidden");
+      } else {
+        avatarEl.classList.add("hidden");
+      }
+      document.getElementById("userNameBadge").textContent = user.displayName || user.email || "Conta Google";
+
+      // Pedidos isolados por usuário autenticado
+      ordersCol = db.collection("users").doc(user.uid).collection("orders");
+
+      // Escuta o catálogo de produtos no Firestore
+      unsubscribeProducts = productsCol.onSnapshot(snapshot => {
+        const nextDB = {};
+        snapshot.forEach(doc => {
+          const data = doc.data();
+          const name = data.name || doc.id;
+          nextDB[name] = {
+            icon: data.icon || "📦",
+            machine: data.machine || null,
+            ingredients: data.ingredients || null
+          };
+        });
+        DB = nextDB;
+
+        const isEmpty = Object.keys(DB).length === 0;
+        document.getElementById("emptyCatalogBanner").classList.toggle("hidden", !isEmpty);
+
+        populateCategories();
+        render();
+        renderProductsManagerList();
+      }, err => {
+        console.error("Erro ao carregar catálogo:", err);
+        document.getElementById("syncIndicator").innerHTML = `<i class="fa-solid fa-circle-exclamation text-red-400"></i> Erro Catálogo`;
+      });
+
+      // Escuta a fila de pedidos do usuário no Firestore
+      unsubscribeOrders = ordersCol.onSnapshot(snapshot => {
+        orders = [];
+        snapshot.forEach(doc => {
+          orders.push({ id: doc.id, ...doc.data() });
+        });
+        orders.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        document.getElementById("syncIndicator").innerHTML = `<i class="fa-solid fa-circle text-[9px] text-emerald-400 animate-pulse"></i> Sincronizado`;
+        render();
+      }, err => {
+        console.error("Erro ao carregar pedidos:", err);
+        document.getElementById("syncIndicator").innerHTML = `<i class="fa-solid fa-circle-exclamation text-red-400"></i> Sem Permissão`;
+      });
+    });
 
     // ==========================================
     // 4. IMPORTAÇÃO INICIAL E GERENCIADOR DE PRODUTOS
@@ -1033,7 +1109,6 @@
         select.value = currentVal;
       }
 
-      // Atualiza datalists para o modal de produtos
       document.getElementById("machinesDatalist").innerHTML = machines
         .map(m => `<option value="${escapeHtml(m)}">`)
         .join("");
@@ -1287,7 +1362,6 @@
     function render() {
       const { rawTotals, intermediateTotals, machineWorkload } = calculateRequirements();
 
-      // Renderizar Pedidos Ativos
       const ordersContainer = document.getElementById("ordersList");
       if (orders.length === 0) {
         ordersContainer.innerHTML = `<p class="text-stone-400 text-sm text-center py-6">Nenhum pedido cadastrado no momento.</p>`;
@@ -1321,7 +1395,6 @@
                 </div>
               </div>
 
-              <!-- Controle de Produção -->
               <div class="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-stone-200 text-xs">
                 <span class="production-status-text font-medium text-stone-600 text-[11px] sm:text-xs">
                   <i class="fa-solid fa-spinner text-amber-500 fa-spin mr-1"></i>
@@ -1337,7 +1410,6 @@
         }).join("");
       }
 
-      // Renderizar Máquinas
       const machinesContainer = document.getElementById("machinesContainer");
       const activeMachines = Object.keys(machineWorkload);
       document.getElementById("machineCountBadge").textContent = `${activeMachines.length} Máquina${activeMachines.length !== 1 ? 's' : ''}`;
@@ -1369,7 +1441,6 @@
         }).join("");
       }
 
-      // Renderizar Intermediários Faltando
       const interContainer = document.getElementById("intermediatesList");
       const interKeys = Object.keys(intermediateTotals);
       if (interKeys.length === 0) {
@@ -1389,7 +1460,6 @@
         `).join("");
       }
 
-      // Renderizar Matérias-Primas Básicas
       const rawContainer = document.getElementById("rawMaterialsList");
       const rawKeys = Object.keys(rawTotals);
       if (rawKeys.length === 0) {
