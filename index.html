@@ -125,7 +125,7 @@
       </div>
     </header>
 
-    <!-- BANNER DE IMPORTAÇÃO INICIAL (só aparece se o banco products estiver vazio) -->
+    <!-- BANNER DE IMPORTAÇÃO INICIAL -->
     <div id="emptyCatalogBanner" class="hidden max-w-7xl mx-auto px-3 sm:px-4 mt-4">
       <div class="hay-card p-4 border-amber-400 bg-amber-50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
@@ -158,6 +158,25 @@
           </h2>
 
           <div class="flex flex-col gap-3">
+
+            <!-- Seletor do Local do Pedido -->
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-amber-800 mb-1.5">Local Solicitado</label>
+              <div id="orderSourceSelector" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                <button type="button" onclick="selectOrderSource('caminhao')" data-source="caminhao" class="source-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl border-2 text-xs font-bold transition">
+                  <span>🚚</span><span>Caminhão</span>
+                </button>
+                <button type="button" onclick="selectOrderSource('barco')" data-source="barco" class="source-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl border-2 text-xs font-bold transition">
+                  <span>🚢</span><span>Barco</span>
+                </button>
+                <button type="button" onclick="selectOrderSource('cidade')" data-source="cidade" class="source-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl border-2 text-xs font-bold transition">
+                  <span>🏘️</span><span>Cidade</span>
+                </button>
+                <button type="button" onclick="selectOrderSource('eventos')" data-source="eventos" class="source-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl border-2 text-xs font-bold transition">
+                  <span>🎉</span><span>Eventos</span>
+                </button>
+              </div>
+            </div>
             
             <div class="grid grid-cols-3 gap-2">
               <div class="col-span-2">
@@ -217,7 +236,7 @@
 
         <!-- Fila de Pedidos Ativos -->
         <div class="hay-card p-4 sm:p-5">
-          <div class="flex items-center justify-between border-b pb-2 mb-3">
+          <div class="flex items-center justify-between border-b pb-2 mb-2.5">
             <div>
               <h2 class="text-base font-bold text-amber-900 flex items-center gap-2">
                 <i class="fa-solid fa-clipboard-list text-amber-600"></i> Fila de Pedidos
@@ -227,7 +246,10 @@
             <button onclick="clearAllOrders()" class="text-xs text-red-600 hover:underline font-semibold">Limpar Tudo</button>
           </div>
 
-          <div id="ordersList" class="flex flex-col gap-2.5 max-h-[380px] overflow-y-auto pr-1">
+          <!-- Filtros rápidos da Fila -->
+          <div id="queueFilterBar" class="flex flex-wrap gap-1.5 mb-3"></div>
+
+          <div id="ordersList" class="flex flex-col gap-2.5 max-h-[420px] overflow-y-auto custom-scroll pr-1">
             <p class="text-stone-400 text-sm text-center py-6">Carregando pedidos...</p>
           </div>
         </div>
@@ -280,7 +302,7 @@
   </div>
 
   <!-- MODAL: GERENCIAR / CADASTRAR PRODUTOS NO FIRESTORE -->
-  <div id="productsModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+  <div id="productsModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
     <div class="hay-card w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
       <div class="bg-amber-600 text-white px-4 sm:px-5 py-3 flex items-center justify-between">
         <h2 class="font-bold text-sm sm:text-base flex items-center gap-2">
@@ -390,6 +412,38 @@
     let currentUser = null;
     let unsubscribeOrders = null;
     let unsubscribeProducts = null;
+
+    // Configuração dos Locais de Pedido
+    const ORDER_SOURCES = {
+      caminhao: {
+        label: "Caminhão",
+        icon: "🚚",
+        badgeClass: "bg-orange-100 text-orange-900 border-orange-300",
+        borderClass: "border-l-4 border-l-orange-500",
+        activeBtnClass: "bg-orange-100 border-orange-500 text-orange-950 shadow-sm"
+      },
+      barco: {
+        label: "Barco",
+        icon: "🚢",
+        badgeClass: "bg-sky-100 text-sky-900 border-sky-300",
+        borderClass: "border-l-4 border-l-sky-500",
+        activeBtnClass: "bg-sky-100 border-sky-500 text-sky-950 shadow-sm"
+      },
+      cidade: {
+        label: "Cidade",
+        icon: "🏘️",
+        badgeClass: "bg-indigo-100 text-indigo-900 border-indigo-300",
+        borderClass: "border-l-4 border-l-indigo-500",
+        activeBtnClass: "bg-indigo-100 border-indigo-500 text-indigo-950 shadow-sm"
+      },
+      eventos: {
+        label: "Eventos",
+        icon: "🎉",
+        badgeClass: "bg-pink-100 text-pink-900 border-pink-300",
+        borderClass: "border-l-4 border-l-pink-500",
+        activeBtnClass: "bg-pink-100 border-pink-500 text-pink-950 shadow-sm"
+      }
+    };
 
     // ==========================================
     // 2. CATÁLOGO INICIAL (usado apenas na importação inicial para o Firestore)
@@ -554,10 +608,12 @@
       "Salada de Feijão": { icon: "🥗", machine: "Balcão de Saladas", ingredients: { "Alface": 2, "Feijões Pretos": 3, "Tomate": 1, "Milho": 1 } }
     };
 
-    // DB agora é carregado em tempo real do Firestore (coleção "products")
+    // DB é carregado em tempo real do Firestore (coleção "products")
     let DB = {};
     let orders = [];
     let selectedItemKey = null;
+    let selectedOrderSource = "caminhao";
+    let queueFilter = "all";
     let focusedIndex = -1;
     let editingOriginalName = null;
 
@@ -658,10 +714,10 @@
       }
       document.getElementById("userNameBadge").textContent = user.displayName || user.email || "Conta Google";
 
-      // Pedidos isolados por usuário autenticado
+      selectOrderSource(selectedOrderSource);
+
       ordersCol = db.collection("users").doc(user.uid).collection("orders");
 
-      // Escuta o catálogo de produtos no Firestore
       unsubscribeProducts = productsCol.onSnapshot(snapshot => {
         const nextDB = {};
         snapshot.forEach(doc => {
@@ -686,7 +742,6 @@
         document.getElementById("syncIndicator").innerHTML = `<i class="fa-solid fa-circle-exclamation text-red-400"></i> Erro Catálogo`;
       });
 
-      // Escuta a fila de pedidos do usuário no Firestore
       unsubscribeOrders = ordersCol.onSnapshot(snapshot => {
         orders = [];
         snapshot.forEach(doc => {
@@ -1084,8 +1139,28 @@
     });
 
     // ==========================================
-    // 6. OPERAÇÕES DE PEDIDOS COM REMOÇÃO AUTOMÁTICA
+    // 6. OPERAÇÕES DE PEDIDOS COM CLASSIFICAÇÃO E REMOÇÃO AUTOMÁTICA
     // ==========================================
+    function selectOrderSource(source) {
+      if (!ORDER_SOURCES[source]) source = "caminhao";
+      selectedOrderSource = source;
+
+      document.querySelectorAll("#orderSourceSelector .source-btn").forEach(btn => {
+        const btnSource = btn.dataset.source;
+        btn.className = "source-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl border-2 text-xs font-bold transition";
+        if (btnSource === source) {
+          btn.classList.add(...ORDER_SOURCES[btnSource].activeBtnClass.split(" "));
+        } else {
+          btn.classList.add("bg-white", "border-stone-200", "text-stone-600", "hover:bg-amber-50/50");
+        }
+      });
+    }
+
+    function setQueueFilter(filter) {
+      queueFilter = filter;
+      render();
+    }
+
     function adjustOrderQty(amount) {
       const input = document.getElementById("orderItemQty");
       let val = parseInt(input.value) || 1;
@@ -1123,10 +1198,11 @@
       if (!searchInput.value.trim()) renderAutocompleteSuggestions("");
     });
 
-    function collectItemsWithSubproducts(rootItem, rootQty) {
+    // Coleta apenas os subprodutos (em pós-ordem), separados do item principal
+    function collectSubproducts(rootItem, rootQty) {
       const orderedMap = new Map();
 
-      function traverse(itemName, count, path = new Set()) {
+      function traverse(itemName, count, isRoot = false, path = new Set()) {
         if (count <= 0 || path.has(itemName)) return;
         const data = DB[itemName];
         if (!data || !data.machine) return;
@@ -1134,15 +1210,17 @@
         path.add(itemName);
         if (data.ingredients) {
           for (const [subItem, subQty] of Object.entries(data.ingredients)) {
-            traverse(subItem, subQty * count, path);
+            traverse(subItem, subQty * count, false, path);
           }
         }
         path.delete(itemName);
 
-        orderedMap.set(itemName, (orderedMap.get(itemName) || 0) + count);
+        if (!isRoot) {
+          orderedMap.set(itemName, (orderedMap.get(itemName) || 0) + count);
+        }
       }
 
-      traverse(rootItem, rootQty);
+      traverse(rootItem, rootQty, true);
       return Array.from(orderedMap.entries()).map(([item, qty]) => ({ item, qty }));
     }
 
@@ -1164,17 +1242,17 @@
       }
 
       const qty = parseInt(document.getElementById("orderItemQty").value) || 1;
-      const itemsToQueue = collectItemsWithSubproducts(itemNameToAdd, qty);
+      const subproducts = collectSubproducts(itemNameToAdd, qty);
 
       const batch = db.batch();
       const baseTime = Date.now();
 
-      itemsToQueue.forEach((entry, idx) => {
-        const existing = orders.find(o => o.item === entry.item);
-
-        if (existing) {
-          batch.update(ordersCol.doc(existing.id), {
-            totalQty: existing.totalQty + entry.qty
+      // 1. Adiciona/soma os subprodutos como entradas específicas de subproduto
+      subproducts.forEach((entry, idx) => {
+        const existingSub = orders.find(o => o.item === entry.item && o.isSubproduct === true);
+        if (existingSub) {
+          batch.update(ordersCol.doc(existingSub.id), {
+            totalQty: existingSub.totalQty + entry.qty
           });
         } else {
           const newDocRef = ordersCol.doc();
@@ -1182,10 +1260,33 @@
             item: entry.item,
             totalQty: entry.qty,
             inProduction: 0,
+            isSubproduct: true,
+            source: null,
             createdAt: baseTime + idx
           });
         }
       });
+
+      // 2. Adiciona/soma o pedido principal separado por produto + local solicitado
+      const existingMain = orders.find(
+        o => o.item === itemNameToAdd && !o.isSubproduct && (o.source || "caminhao") === selectedOrderSource
+      );
+
+      if (existingMain) {
+        batch.update(ordersCol.doc(existingMain.id), {
+          totalQty: existingMain.totalQty + qty
+        });
+      } else {
+        const newDocRef = ordersCol.doc();
+        batch.set(newDocRef, {
+          item: itemNameToAdd,
+          totalQty: qty,
+          inProduction: 0,
+          isSubproduct: false,
+          source: selectedOrderSource,
+          createdAt: baseTime + subproducts.length
+        });
+      }
 
       await batch.commit();
 
@@ -1196,9 +1297,11 @@
     function finalizeOrderWithSubproducts(order, isConcluding) {
       if (!ordersCol) return;
 
-      const stateByItem = new Map();
+      // Cascata atua apenas nas entradas marcadas como subproduto (preserva pedidos diretos)
+      const subStateByItem = new Map();
       orders.forEach(o => {
-        stateByItem.set(o.item, {
+        if (!o.isSubproduct) return;
+        subStateByItem.set(o.item, {
           id: o.id,
           item: o.item,
           totalQty: o.totalQty,
@@ -1215,7 +1318,7 @@
 
         path.add(parentItem);
         for (const [subItem, subQty] of Object.entries(data.ingredients)) {
-          const subState = stateByItem.get(subItem);
+          const subState = subStateByItem.get(subItem);
           if (!subState || subState.deleted || subState.totalQty <= 0) continue;
 
           const neededRemove = subQty * removedParentQty;
@@ -1244,7 +1347,7 @@
       const deletedIds = [order.id];
 
       batch.delete(ordersCol.doc(order.id));
-      stateByItem.forEach(st => {
+      subStateByItem.forEach(st => {
         if (st.id === order.id || !st.changed) return;
         if (st.deleted) {
           deletedIds.push(st.id);
@@ -1312,8 +1415,7 @@
       const rawTotals = {};
       const intermediateTotals = {};
       const machineWorkload = {};
-      const remainingInOrders = {};
-      const demandedAsSubproduct = {};
+      const subproductParents = {};
 
       function registerMachineTask(machine, item, count) {
         if (!machine || count <= 0) return;
@@ -1325,7 +1427,9 @@
         const remaining = order.totalQty - order.inProduction;
         if (remaining <= 0) return;
 
-        remainingInOrders[order.item] = (remainingInOrders[order.item] || 0) + remaining;
+        if (order.isSubproduct) {
+          intermediateTotals[order.item] = (intermediateTotals[order.item] || 0) + remaining;
+        }
 
         const data = DB[order.item];
         if (!data) return;
@@ -1342,50 +1446,118 @@
             if (!ingData.ingredients) {
               rawTotals[ingName] = (rawTotals[ingName] || 0) + (ingQty * remaining);
             } else {
-              demandedAsSubproduct[ingName] = (demandedAsSubproduct[ingName] || 0) + (ingQty * remaining);
+              if (!subproductParents[ingName]) subproductParents[ingName] = new Set();
+              subproductParents[ingName].add(order.item);
             }
           }
         }
       });
 
-      for (const [subItem, demandedQty] of Object.entries(demandedAsSubproduct)) {
-        const pendingQty = remainingInOrders[subItem] || 0;
-        const missingQty = Math.min(demandedQty, pendingQty);
-        if (missingQty > 0) {
-          intermediateTotals[subItem] = missingQty;
-        }
-      }
+      return { rawTotals, intermediateTotals, machineWorkload, subproductParents };
+    }
 
-      return { rawTotals, intermediateTotals, machineWorkload };
+    function renderQueueFilterBar() {
+      const counts = {
+        all: orders.length,
+        caminhao: orders.filter(o => !o.isSubproduct && (o.source || "caminhao") === "caminhao").length,
+        barco: orders.filter(o => !o.isSubproduct && o.source === "barco").length,
+        cidade: orders.filter(o => !o.isSubproduct && o.source === "cidade").length,
+        eventos: orders.filter(o => !o.isSubproduct && o.source === "eventos").length,
+        subprodutos: orders.filter(o => o.isSubproduct === true).length
+      };
+
+      const filters = [
+        { key: "all", label: "Todos", icon: "" },
+        { key: "caminhao", label: "Caminhão", icon: "🚚" },
+        { key: "barco", label: "Barco", icon: "🚢" },
+        { key: "cidade", label: "Cidade", icon: "🏘️" },
+        { key: "eventos", label: "Eventos", icon: "🎉" },
+        { key: "subprodutos", label: "Subprodutos", icon: "⚙️" }
+      ];
+
+      document.getElementById("queueFilterBar").innerHTML = filters.map(f => {
+        const isActive = queueFilter === f.key;
+        const cls = isActive
+          ? "bg-amber-600 text-white border-amber-700 shadow-sm"
+          : "bg-stone-100 text-stone-700 border-stone-200 hover:bg-amber-50";
+        return `
+          <button
+            type="button"
+            onclick="setQueueFilter('${f.key}')"
+            class="px-2 py-1 rounded-lg border text-[11px] font-bold transition flex items-center gap-1 ${cls}"
+          >
+            ${f.icon ? `<span>${f.icon}</span>` : ""}
+            <span>${f.label}</span>
+            <span class="opacity-75">(${counts[f.key]})</span>
+          </button>
+        `;
+      }).join("");
     }
 
     function render() {
-      const { rawTotals, intermediateTotals, machineWorkload } = calculateRequirements();
+      const { rawTotals, intermediateTotals, machineWorkload, subproductParents } = calculateRequirements();
+
+      renderQueueFilterBar();
+
+      const filteredOrders = orders.filter(o => {
+        if (queueFilter === "all") return true;
+        if (queueFilter === "subprodutos") return o.isSubproduct === true;
+        return !o.isSubproduct && (o.source || "caminhao") === queueFilter;
+      });
 
       const ordersContainer = document.getElementById("ordersList");
       if (orders.length === 0) {
         ordersContainer.innerHTML = `<p class="text-stone-400 text-sm text-center py-6">Nenhum pedido cadastrado no momento.</p>`;
+      } else if (filteredOrders.length === 0) {
+        ordersContainer.innerHTML = `<p class="text-stone-400 text-xs text-center py-6">Nenhum item nesta categoria.</p>`;
       } else {
-        ordersContainer.innerHTML = orders.map(o => {
-          const isSubproduct = (intermediateTotals[o.item] || 0) > 0;
-          const subBadge = isSubproduct
-            ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-200/80 text-amber-900 border border-amber-300">Subproduto</span>`
-            : "";
+        ordersContainer.innerHTML = filteredOrders.map(o => {
+          const isSub = o.isSubproduct === true;
+
+          let cardStyleClass = "";
+          let typeBadgeHtml = "";
+          let extraSubInfo = "";
+
+          if (isSub) {
+            cardStyleClass = "bg-stone-50/90 border-stone-300 border-dashed border-l-4 border-l-amber-400";
+            typeBadgeHtml = `
+              <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">
+                ⚙️ Subproduto
+              </span>
+            `;
+            const parents = subproductParents[o.item] ? Array.from(subproductParents[o.item]) : [];
+            if (parents.length > 0) {
+              extraSubInfo = `<p class="text-[10px] text-amber-800 font-medium mt-0.5">Para: ${escapeHtml(parents.join(", "))}</p>`;
+            }
+          } else {
+            const srcKey = o.source && ORDER_SOURCES[o.source] ? o.source : "caminhao";
+            const srcInfo = ORDER_SOURCES[srcKey];
+            cardStyleClass = `bg-amber-50/60 border-amber-200 ${srcInfo.borderClass}`;
+            typeBadgeHtml = `
+              <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300">
+                Pedido
+              </span>
+              <span class="text-[9px] font-bold px-1.5 py-0.5 rounded border ${srcInfo.badgeClass}">
+                ${srcInfo.icon} ${srcInfo.label}
+              </span>
+            `;
+          }
 
           return `
-            <div id="order-card-${o.id}" class="p-2.5 sm:p-3 rounded-xl border bg-amber-50/70 border-amber-200 flex flex-col gap-2 transition duration-200">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                  <span class="text-2xl">${DB[o.item]?.icon || '📦'}</span>
+            <div id="order-card-${o.id}" class="p-2.5 sm:p-3 rounded-xl border flex flex-col gap-2 transition duration-200 ${cardStyleClass}">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-start gap-2">
+                  <span class="text-2xl leading-none mt-0.5">${DB[o.item]?.icon || '📦'}</span>
                   <div>
                     <div class="flex items-center gap-1.5 flex-wrap">
                       <h3 class="font-bold text-xs sm:text-sm text-amber-950">${escapeHtml(o.item)}</h3>
-                      ${subBadge}
+                      ${typeBadgeHtml}
                     </div>
                     <p class="text-[10px] text-stone-500">${escapeHtml(DB[o.item]?.machine || 'Máquina')}</p>
+                    ${extraSubInfo}
                   </div>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-1.5 shrink-0">
                   <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-200 text-amber-900">
                     Total: ${o.totalQty}
                   </span>
