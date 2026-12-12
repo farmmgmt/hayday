@@ -71,7 +71,7 @@
       <div class="text-5xl mb-3">🌾</div>
       <h1 class="text-2xl font-black text-amber-900 uppercase tracking-wide">Hay Day Sync</h1>
       <p class="text-xs sm:text-sm text-stone-500 mt-1 mb-6">
-        Entre com sua conta Google para sincronizar seus pedidos entre PC e celular e gerenciar seu catálogo de receitas.
+        Entre com sua conta Google para gerenciar múltiplos perfis de fazenda e sincronizar seus pedidos entre PC e celular.
       </p>
 
       <button
@@ -97,7 +97,7 @@
           <span class="text-2xl sm:text-3xl">🌾</span>
           <div>
             <h1 class="text-base sm:text-xl font-black tracking-wide uppercase">Hay Day Sync</h1>
-            <p class="text-amber-100 text-[11px] hidden sm:block">Sincronizado via Google & Firestore</p>
+            <p class="text-amber-100 text-[11px] hidden sm:block">Multiperfil • PC & Celular</p>
           </div>
         </div>
 
@@ -125,6 +125,33 @@
       </div>
     </header>
 
+    <!-- BARRA DE SELEÇÃO DE PERFIL -->
+    <div class="max-w-7xl mx-auto px-3 sm:px-4 mt-4">
+      <div class="hay-card px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 bg-amber-50/60">
+        <div class="flex items-center gap-2 flex-wrap flex-1 min-w-[200px]">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-amber-800 flex items-center gap-1.5">
+            <i class="fa-solid fa-users text-amber-600"></i> Perfil Ativo:
+          </span>
+          <select
+            id="profileSelect"
+            onchange="onProfileSelectChange(this.value)"
+            class="text-xs sm:text-sm font-bold text-amber-950 bg-white border-2 border-amber-300 rounded-xl px-3 py-1.5 focus:border-amber-500 focus:outline-none min-w-[170px]"
+          >
+            <option value="">Carregando perfis...</option>
+          </select>
+        </div>
+
+        <button
+          type="button"
+          onclick="openProfilesModal()"
+          class="text-xs font-bold bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white px-3 py-1.5 rounded-xl shadow-sm transition flex items-center gap-1.5"
+        >
+          <i class="fa-solid fa-user-gear"></i>
+          <span>Gerenciar Perfis</span>
+        </button>
+      </div>
+    </div>
+
     <!-- BANNER DE IMPORTAÇÃO INICIAL -->
     <div id="emptyCatalogBanner" class="hidden max-w-7xl mx-auto px-3 sm:px-4 mt-4">
       <div class="hay-card p-4 border-amber-400 bg-amber-50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -133,7 +160,7 @@
             <i class="fa-solid fa-database text-amber-600"></i> Catálogo de Produtos vazio no Banco de Dados
           </h3>
           <p class="text-xs text-stone-600 mt-0.5">
-            Clique ao lado para enviar as receitas iniciais para o Firestore (feito apenas uma vez). Depois você poderá cadastrar e editar tudo pelo botão <b>Produtos</b>.
+            Clique ao lado para enviar as receitas iniciais para o Firestore (feito apenas uma vez pelo administrador). Depois você poderá cadastrar e editar tudo pelo botão <b>Produtos</b>.
           </p>
         </div>
         <button
@@ -146,7 +173,7 @@
       </div>
     </div>
 
-    <main class="max-w-7xl mx-auto px-3 sm:px-4 mt-4 sm:mt-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <main class="max-w-7xl mx-auto px-3 sm:px-4 mt-4 grid grid-cols-1 lg:grid-cols-12 gap-5">
 
       <!-- COLUNA 1: Inserção e Pedidos (5 cols) -->
       <section class="lg:col-span-5 flex flex-col gap-5">
@@ -272,7 +299,6 @@
           </div>
           <p class="text-[11px] text-stone-500 mb-2.5">Veja todas as máquinas ou selecione uma para visualizar isoladamente:</p>
 
-          <!-- Barra para alternar entre Visão Geral e Máquina Isolada -->
           <div id="machineViewFilterBar" class="hidden flex flex-wrap gap-1.5 mb-3"></div>
 
           <div id="machinesContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -305,6 +331,49 @@
       </section>
 
     </main>
+  </div>
+
+  <!-- MODAL: GERENCIAR PERFIS DO USUÁRIO -->
+  <div id="profilesModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="hay-card w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="bg-amber-600 text-white px-4 sm:px-5 py-3 flex items-center justify-between">
+        <h2 class="font-bold text-sm sm:text-base flex items-center gap-2">
+          <i class="fa-solid fa-users"></i> Gerenciar Perfis de Fazenda
+        </h2>
+        <button onclick="closeProfilesModal()" class="text-amber-100 hover:text-white text-lg px-2">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto custom-scroll flex flex-col gap-4">
+        <form id="profileForm" onsubmit="saveProfile(event)" class="bg-amber-50/60 p-3.5 rounded-xl border border-amber-200 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <h3 id="profileFormTitle" class="font-bold text-xs sm:text-sm text-amber-900">Criar Novo Perfil</h3>
+            <button type="button" id="cancelProfileEditBtn" onclick="resetProfileForm()" class="hidden text-xs text-stone-500 hover:text-stone-800 underline">Cancelar edição</button>
+          </div>
+
+          <div class="grid grid-cols-4 gap-2">
+            <div class="col-span-3">
+              <label class="block text-[11px] font-bold uppercase text-amber-800 mb-1">Nome do Perfil</label>
+              <input type="text" id="profileNameInput" required maxlength="40" placeholder="Ex: Fazenda Secundária" class="w-full text-xs sm:text-sm border-2 border-amber-200 rounded-lg p-2 bg-white focus:border-amber-500 focus:outline-none">
+            </div>
+            <div class="col-span-1">
+              <label class="block text-[11px] font-bold uppercase text-amber-800 mb-1">Emoji</label>
+              <input type="text" id="profileIconInput" value="🌾" maxlength="4" class="w-full text-center text-sm border-2 border-amber-200 rounded-lg p-2 bg-white focus:border-amber-500 focus:outline-none">
+            </div>
+          </div>
+
+          <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-4 rounded-xl text-xs sm:text-sm shadow transition">
+            <i class="fa-solid fa-floppy-disk mr-1"></i> Salvar Perfil
+          </button>
+        </form>
+
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-amber-800 mb-2">Seus Perfis</h4>
+          <div id="profilesManagerList" class="flex flex-col gap-2 max-h-[260px] overflow-y-auto custom-scroll pr-1"></div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- MODAL: GERENCIAR / CADASTRAR PRODUTOS NO FIRESTORE -->
@@ -414,8 +483,10 @@
     const auth = firebase.auth();
     const productsCol = db.collection("products");
 
+    let profilesCol = null;
     let ordersCol = null;
     let currentUser = null;
+    let unsubscribeProfiles = null;
     let unsubscribeOrders = null;
     let unsubscribeProducts = null;
 
@@ -614,8 +685,14 @@
       "Salada de Feijão": { icon: "🥗", machine: "Balcão de Saladas", ingredients: { "Alface": 2, "Feijões Pretos": 3, "Tomate": 1, "Milho": 1 } }
     };
 
-    // DB é carregado em tempo real do Firestore (coleção "products")
+    // Estado global
     let DB = {};
+    let profiles = [];
+    let activeProfileId = null;
+    let subscribedProfileId = null;
+    let isInitializingDefaultProfile = false;
+    let editingProfileId = null;
+
     let orders = [];
     let selectedItemKey = null;
     let selectedOrderSource = "caminhao";
@@ -697,11 +774,17 @@
       document.getElementById("loadingScreen").classList.add("hidden");
 
       if (unsubscribeOrders) { unsubscribeOrders(); unsubscribeOrders = null; }
+      if (unsubscribeProfiles) { unsubscribeProfiles(); unsubscribeProfiles = null; }
       if (unsubscribeProducts) { unsubscribeProducts(); unsubscribeProducts = null; }
 
       if (!user) {
         currentUser = null;
+        profilesCol = null;
         ordersCol = null;
+        profiles = [];
+        activeProfileId = null;
+        subscribedProfileId = null;
+        isInitializingDefaultProfile = false;
         orders = [];
         DB = {};
         document.getElementById("appContainer").classList.add("hidden");
@@ -724,8 +807,9 @@
 
       selectOrderSource(selectedOrderSource);
 
-      ordersCol = db.collection("users").doc(user.uid).collection("orders");
+      profilesCol = db.collection("users").doc(user.uid).collection("profiles");
 
+      // 1. Escuta o catálogo compartilhado de produtos no Firestore
       unsubscribeProducts = productsCol.onSnapshot(snapshot => {
         const nextDB = {};
         snapshot.forEach(doc => {
@@ -750,6 +834,107 @@
         document.getElementById("syncIndicator").innerHTML = `<i class="fa-solid fa-circle-exclamation text-red-400"></i> Erro Catálogo`;
       });
 
+      // 2. Escuta os perfis do usuário logado
+      unsubscribeProfiles = profilesCol.onSnapshot(async snapshot => {
+        if (snapshot.empty) {
+          if (!isInitializingDefaultProfile) {
+            isInitializingDefaultProfile = true;
+            try {
+              await createDefaultProfileAndMigrate(user.uid);
+            } finally {
+              isInitializingDefaultProfile = false;
+            }
+          }
+          return;
+        }
+
+        const list = [];
+        snapshot.forEach(doc => {
+          list.push({ id: doc.id, ...doc.data() });
+        });
+        list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        profiles = list;
+
+        const savedProfileId = localStorage.getItem(`hayday_profile_${user.uid}`);
+        let targetProfileId = activeProfileId;
+        if (!targetProfileId || !profiles.some(p => p.id === targetProfileId)) {
+          if (savedProfileId && profiles.some(p => p.id === savedProfileId)) {
+            targetProfileId = savedProfileId;
+          } else {
+            targetProfileId = profiles[0].id;
+          }
+        }
+
+        activeProfileId = targetProfileId;
+        renderProfileSelector();
+        renderProfilesManagerList();
+
+        if (subscribedProfileId !== targetProfileId) {
+          switchActiveProfile(targetProfileId);
+        }
+      }, err => {
+        console.error("Erro ao carregar perfis:", err);
+        document.getElementById("syncIndicator").innerHTML = `<i class="fa-solid fa-circle-exclamation text-red-400"></i> Erro Perfis`;
+      });
+    });
+
+    // ==========================================
+    // 4. GERENCIAMENTO DE PERFIS DO USUÁRIO
+    // ==========================================
+    async function createDefaultProfileAndMigrate(uid) {
+      const defaultRef = db.collection("users").doc(uid).collection("profiles").doc("principal");
+      await defaultRef.set({
+        name: "Fazenda Principal",
+        icon: "🌾",
+        createdAt: Date.now()
+      });
+
+      // Migra pedidos antigos de users/{uid}/orders (se existirem) para o perfil principal
+      try {
+        const legacyOrdersCol = db.collection("users").doc(uid).collection("orders");
+        const legacySnap = await legacyOrdersCol.get();
+        if (!legacySnap.empty) {
+          const docs = legacySnap.docs;
+          const chunkSize = 200; // 2 operações por doc (set + delete)
+          for (let i = 0; i < docs.length; i += chunkSize) {
+            const chunk = docs.slice(i, i + chunkSize);
+            const batch = db.batch();
+            chunk.forEach(d => {
+              batch.set(defaultRef.collection("orders").doc(d.id), d.data());
+              batch.delete(legacyOrdersCol.doc(d.id));
+            });
+            await batch.commit();
+          }
+        }
+      } catch (err) {
+        console.warn("Sem pedidos antigos para migrar:", err);
+      }
+    }
+
+    function switchActiveProfile(profileId) {
+      if (!currentUser || !profileId) return;
+
+      activeProfileId = profileId;
+      subscribedProfileId = profileId;
+      localStorage.setItem(`hayday_profile_${currentUser.uid}`, profileId);
+
+      // Limpa filtros específicos da fila/máquina anterior ao trocar de perfil
+      queueFilter = "all";
+      queueMachineFilter = "all";
+      machineViewFilter = "all";
+
+      if (unsubscribeOrders) {
+        unsubscribeOrders();
+        unsubscribeOrders = null;
+      }
+
+      orders = [];
+      document.getElementById("ordersList").innerHTML = `<p class="text-stone-400 text-sm text-center py-6">Carregando pedidos...</p>`;
+
+      ordersCol = db.collection("users").doc(currentUser.uid)
+        .collection("profiles").doc(profileId)
+        .collection("orders");
+
       unsubscribeOrders = ordersCol.onSnapshot(snapshot => {
         orders = [];
         snapshot.forEach(doc => {
@@ -762,10 +947,178 @@
         console.error("Erro ao carregar pedidos:", err);
         document.getElementById("syncIndicator").innerHTML = `<i class="fa-solid fa-circle-exclamation text-red-400"></i> Sem Permissão`;
       });
+
+      renderProfileSelector();
+      renderProfilesManagerList();
+    }
+
+    function onProfileSelectChange(profileId) {
+      if (!profileId || profileId === activeProfileId) return;
+      switchActiveProfile(profileId);
+    }
+
+    function renderProfileSelector() {
+      const select = document.getElementById("profileSelect");
+      if (!select) return;
+      if (profiles.length === 0) {
+        select.innerHTML = `<option value="">Carregando perfis...</option>`;
+        return;
+      }
+      select.innerHTML = profiles.map(p => `
+        <option value="${escapeHtml(p.id)}">${escapeHtml((p.icon || "🌾") + " " + p.name)}</option>
+      `).join("");
+      if (activeProfileId && profiles.some(p => p.id === activeProfileId)) {
+        select.value = activeProfileId;
+      }
+    }
+
+    function openProfilesModal() {
+      resetProfileForm();
+      renderProfilesManagerList();
+      document.getElementById("profilesModal").classList.remove("hidden");
+    }
+
+    function closeProfilesModal() {
+      document.getElementById("profilesModal").classList.add("hidden");
+    }
+
+    function resetProfileForm() {
+      editingProfileId = null;
+      document.getElementById("profileFormTitle").textContent = "Criar Novo Perfil";
+      document.getElementById("cancelProfileEditBtn").classList.add("hidden");
+      document.getElementById("profileNameInput").value = "";
+      document.getElementById("profileIconInput").value = "🌾";
+    }
+
+    function startEditProfile(profileId) {
+      const p = profiles.find(item => item.id === profileId);
+      if (!p) return;
+      editingProfileId = profileId;
+      document.getElementById("profileFormTitle").textContent = `Editando: ${p.name}`;
+      document.getElementById("cancelProfileEditBtn").classList.remove("hidden");
+      document.getElementById("profileNameInput").value = p.name;
+      document.getElementById("profileIconInput").value = p.icon || "🌾";
+    }
+
+    async function saveProfile(event) {
+      event.preventDefault();
+      if (!profilesCol) return;
+
+      const name = document.getElementById("profileNameInput").value.trim();
+      const icon = document.getElementById("profileIconInput").value.trim() || "🌾";
+
+      if (!name) {
+        alert("Informe um nome para o perfil.");
+        return;
+      }
+
+      try {
+        if (editingProfileId) {
+          await profilesCol.doc(editingProfileId).update({ name, icon });
+          resetProfileForm();
+        } else {
+          const docRef = await profilesCol.add({
+            name,
+            icon,
+            createdAt: Date.now()
+          });
+          resetProfileForm();
+          switchActiveProfile(docRef.id);
+        }
+      } catch (err) {
+        console.error("Erro ao salvar perfil:", err);
+        alert("Não foi possível salvar o perfil.");
+      }
+    }
+
+    async function deleteProfile(profileId) {
+      if (!profilesCol) return;
+      if (profiles.length <= 1) {
+        alert("É necessário manter pelo menos 1 perfil ativo.");
+        return;
+      }
+
+      const p = profiles.find(item => item.id === profileId);
+      if (!p) return;
+
+      if (!confirm(`Deseja excluir o perfil "${p.name}" e todos os pedidos dele?`)) return;
+
+      try {
+        // Apaga os pedidos da subcoleção do perfil antes de excluir o perfil
+        const subOrdersSnap = await profilesCol.doc(profileId).collection("orders").get();
+        const docs = subOrdersSnap.docs;
+        const chunkSize = 400;
+        for (let i = 0; i < docs.length; i += chunkSize) {
+          const chunk = docs.slice(i, i + chunkSize);
+          const batch = db.batch();
+          chunk.forEach(d => batch.delete(d.ref));
+          await batch.commit();
+        }
+
+        await profilesCol.doc(profileId).delete();
+        if (editingProfileId === profileId) resetProfileForm();
+      } catch (err) {
+        console.error("Erro ao excluir perfil:", err);
+        alert("Não foi possível excluir o perfil.");
+      }
+    }
+
+    function renderProfilesManagerList() {
+      const listEl = document.getElementById("profilesManagerList");
+      if (!listEl) return;
+
+      if (profiles.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-stone-400 text-center py-4">Nenhum perfil cadastrado.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = profiles.map(p => {
+        const isCurrent = p.id === activeProfileId;
+        const activeBadge = isCurrent
+          ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">Ativo</span>`
+          : "";
+        return `
+          <div class="flex items-center justify-between gap-2 bg-white p-2.5 rounded-xl border ${isCurrent ? 'border-amber-400 bg-amber-50/40' : 'border-amber-200'}">
+            <button type="button" data-action="select" data-id="${escapeHtml(p.id)}" class="flex items-center gap-2 text-left min-w-0 flex-1">
+              <span class="text-xl shrink-0">${escapeHtml(p.icon || "🌾")}</span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <p class="font-bold text-xs sm:text-sm text-stone-800 truncate">${escapeHtml(p.name)}</p>
+                  ${activeBadge}
+                </div>
+                <p class="text-[10px] text-stone-400">${isCurrent ? "Selecionado no momento" : "Clique para ativar"}</p>
+              </div>
+            </button>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" data-action="edit" data-id="${escapeHtml(p.id)}" class="p-1.5 text-amber-700 hover:bg-amber-100 rounded-lg text-xs" title="Renomear">
+                <i class="fa-solid fa-pen"></i>
+              </button>
+              <button type="button" data-action="delete" data-id="${escapeHtml(p.id)}" ${profiles.length <= 1 ? 'disabled' : ''} class="p-1.5 text-stone-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-30 rounded-lg text-xs" title="Excluir">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    document.getElementById("profilesManagerList").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-action]");
+      if (!btn) return;
+      const id = btn.dataset.id;
+      const action = btn.dataset.action;
+      if (action === "select") {
+        switchActiveProfile(id);
+        closeProfilesModal();
+      } else if (action === "edit") {
+        startEditProfile(id);
+      } else if (action === "delete") {
+        deleteProfile(id);
+      }
     });
 
     // ==========================================
-    // 4. IMPORTAÇÃO INICIAL E GERENCIADOR DE PRODUTOS
+    // 5. IMPORTAÇÃO INICIAL E GERENCIADOR DE PRODUTOS
     // ==========================================
     async function seedInitialProducts() {
       const entries = Object.entries(INITIAL_PRODUCTS);
@@ -795,7 +1148,7 @@
         alert("Catálogo inicial importado para o Firestore com sucesso!");
       } catch (err) {
         console.error("Erro ao importar catálogo:", err);
-        alert("Erro ao importar catálogo. Verifique se seu e-mail está autorizado nas regras de escrita da coleção 'products'.");
+        alert("Erro ao importar catálogo. Apenas o administrador autorizado nas regras do Firestore pode importar/alterar o catálogo global.");
       } finally {
         if (btn) {
           btn.disabled = false;
@@ -939,7 +1292,7 @@
         resetProductForm();
       } catch (err) {
         console.error("Erro ao salvar produto:", err);
-        alert("Sem permissão ou erro ao salvar produto. Verifique as regras do Firestore para a coleção 'products'.");
+        alert("Sem permissão para alterar o catálogo global. Apenas o administrador autorizado nas regras do Firestore pode criar ou editar produtos.");
       }
     }
 
@@ -950,7 +1303,7 @@
         if (editingOriginalName === name) resetProductForm();
       } catch (err) {
         console.error("Erro ao excluir produto:", err);
-        alert("Sem permissão ou erro ao excluir produto.");
+        alert("Sem permissão para excluir itens do catálogo global.");
       }
     }
 
@@ -1009,7 +1362,7 @@
     });
 
     // ==========================================
-    // 5. AUTOCOMPLETE INTELIGENTE
+    // 6. AUTOCOMPLETE INTELIGENTE
     // ==========================================
     const searchInput = document.getElementById("productSearchInput");
     const autocompleteList = document.getElementById("autocompleteList");
@@ -1147,7 +1500,7 @@
     });
 
     // ==========================================
-    // 6. OPERAÇÕES DE PEDIDOS COM CLASSIFICAÇÃO E REMOÇÃO AUTOMÁTICA
+    // 7. OPERAÇÕES DE PEDIDOS COM CLASSIFICAÇÃO E REMOÇÃO AUTOMÁTICA
     // ==========================================
     function selectOrderSource(source) {
       if (!ORDER_SOURCES[source]) source = "caminhao";
@@ -1444,7 +1797,7 @@
     }
 
     // ==========================================
-    // 7. CÁLCULOS E RENDERIZAÇÃO
+    // 8. CÁLCULOS E RENDERIZAÇÃO
     // ==========================================
     function calculateRequirements() {
       const rawTotals = {};
@@ -1669,7 +2022,7 @@
 
       const ordersContainer = document.getElementById("ordersList");
       if (orders.length === 0) {
-        ordersContainer.innerHTML = `<p class="text-stone-400 text-sm text-center py-6">Nenhum pedido cadastrado no momento.</p>`;
+        ordersContainer.innerHTML = `<p class="text-stone-400 text-sm text-center py-6">Nenhum pedido cadastrado neste perfil.</p>`;
       } else if (filteredOrders.length === 0) {
         ordersContainer.innerHTML = `
           <div class="text-center py-6 flex flex-col items-center gap-2">
