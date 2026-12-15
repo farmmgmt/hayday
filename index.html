@@ -52,7 +52,7 @@
     }
 
     .order-finishing {
-      animation: orderCompleteOut 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+      animation: orderCompleteOut 0.45s cubic-bezier(0.4, 0, 0.2, 1) forwards;
       pointer-events: none;
     }
   </style>
@@ -97,7 +97,7 @@
           <span class="text-2xl sm:text-3xl">🌾</span>
           <div>
             <h1 class="text-base sm:text-xl font-black tracking-wide uppercase">Hay Day Sync</h1>
-            <p class="text-amber-100 text-[11px] hidden sm:block">Multiperfil • PC & Celular</p>
+            <p class="text-amber-100 text-[11px] hidden sm:block">Pedidos Agrupados • Multiperfil • PC & Celular</p>
           </div>
         </div>
 
@@ -175,20 +175,20 @@
 
     <main class="max-w-7xl mx-auto px-3 sm:px-4 mt-4 grid grid-cols-1 lg:grid-cols-12 gap-5">
 
-      <!-- COLUNA 1: Inserção e Pedidos (5 cols) -->
+      <!-- COLUNA 1: Inserção, Pedidos Agrupados e Produtos Prontos (5 cols) -->
       <section class="lg:col-span-5 flex flex-col gap-5">
         
-        <!-- Novo Pedido com Busca Estilo Google -->
+        <!-- 1. Adicionar Produto ao Pedido -->
         <div class="hay-card p-4 sm:p-5">
           <h2 class="text-base font-bold flex items-center gap-2 mb-3 text-amber-900 border-b pb-2">
-            <i class="fa-solid fa-cart-plus text-amber-600"></i> Adicionar Pedido
+            <i class="fa-solid fa-cart-plus text-amber-600"></i> Adicionar ao Pedido
           </h2>
 
           <div class="flex flex-col gap-3">
 
             <!-- Seletor do Local do Pedido -->
             <div>
-              <label class="block text-[11px] font-bold uppercase tracking-wider text-amber-800 mb-1.5">Local Solicitado</label>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-amber-800 mb-1.5">1. Local Solicitado</label>
               <div id="orderSourceSelector" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                 <button type="button" onclick="selectOrderSource('caminhao')" data-source="caminhao" class="source-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl border-2 text-xs font-bold transition">
                   <span>🚚</span><span>Caminhão</span>
@@ -202,6 +202,34 @@
                 <button type="button" onclick="selectOrderSource('eventos')" data-source="eventos" class="source-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl border-2 text-xs font-bold transition">
                   <span>🎉</span><span>Eventos</span>
                 </button>
+              </div>
+            </div>
+
+            <!-- Identificação / Slot do Pedido -->
+            <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-2.5 flex flex-col gap-2">
+              <div class="flex items-center justify-between">
+                <label class="text-[11px] font-bold uppercase tracking-wider text-amber-800">2. Qual Pedido?</label>
+                <span id="activeTargetOrderHint" class="text-[10px] font-bold text-amber-900 bg-white px-2 py-0.5 rounded-full border border-amber-200"></span>
+              </div>
+
+              <!-- Slots #1 a #9 do Caminhão -->
+              <div id="truckSlotsContainer" class="grid grid-cols-9 gap-1"></div>
+
+              <!-- Seletor de Pedido para Barco / Cidade / Eventos -->
+              <div id="customOrderContainer" class="hidden flex flex-col gap-2">
+                <div id="customOrderPills" class="flex flex-wrap gap-1.5"></div>
+              </div>
+
+              <!-- Nome / Identificação editável do pedido -->
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-bold text-stone-500 shrink-0">Nome:</span>
+                <input
+                  type="text"
+                  id="orderNameInput"
+                  maxlength="30"
+                  placeholder="Ex: Caminhão #1, Visitante Maria"
+                  class="w-full text-xs font-semibold border border-amber-200 rounded-lg px-2.5 py-1.5 bg-white focus:border-amber-500 focus:outline-none"
+                >
               </div>
             </div>
             
@@ -224,7 +252,7 @@
 
             <!-- CAMPO DE PESQUISA -->
             <div class="relative">
-              <label class="block text-[11px] font-bold uppercase tracking-wider text-amber-800 mb-1">Buscar Produto</label>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-amber-800 mb-1">3. Buscar Produto</label>
               <div class="relative flex items-center">
                 <i class="fa-solid fa-magnifying-glass absolute left-3 text-stone-400 text-sm pointer-events-none"></i>
                 <input 
@@ -256,38 +284,74 @@
             </div>
 
             <button onclick="addOrder()" class="mt-1 bg-emerald-600 active:bg-emerald-800 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl shadow transition flex items-center justify-center gap-2 text-sm">
-              <i class="fa-solid fa-plus"></i> Inserir Pedido
+              <i class="fa-solid fa-plus"></i> Inserir no Pedido
             </button>
           </div>
         </div>
 
-        <!-- Fila de Pedidos Ativos -->
+        <!-- 2. Meus Pedidos (Agrupados por Pedido) -->
         <div class="hay-card p-4 sm:p-5">
           <div class="flex items-center justify-between border-b pb-2 mb-2.5">
             <div>
               <h2 class="text-base font-bold text-amber-900 flex items-center gap-2">
-                <i class="fa-solid fa-clipboard-list text-amber-600"></i> Fila de Pedidos
+                <i class="fa-solid fa-box-open text-amber-600"></i> Meus Pedidos
               </h2>
-              <p class="text-[11px] text-stone-500">Ao atingir 100%, o pedido é concluído e sai da lista.</p>
+              <p class="text-[11px] text-stone-500">Quando todos os itens ficam prontos, clique em Enviar Pedido.</p>
             </div>
-            <button onclick="clearAllOrders()" class="text-xs text-red-600 hover:underline font-semibold">Limpar Tudo</button>
+            <span id="orderGroupsCountBadge" class="text-xs bg-amber-200 text-amber-900 font-bold px-2 py-0.5 rounded-full">0 Pedidos</span>
           </div>
 
-          <!-- Filtros por local/tipo -->
-          <div id="queueFilterBar" class="flex flex-wrap gap-1.5 mb-2"></div>
+          <div id="orderGroupsFilterBar" class="flex flex-wrap gap-1.5 mb-3"></div>
 
-          <!-- Filtro isolado por máquina na fila de pedidos -->
+          <div id="orderGroupsContainer" class="flex flex-col gap-3 max-h-[450px] overflow-y-auto custom-scroll pr-1">
+            <p class="text-stone-400 text-sm text-center py-6">Nenhum pedido ativo.</p>
+          </div>
+        </div>
+
+        <!-- 3. Produtos Prontos (Reservados no Celeiro) -->
+        <div class="hay-card p-4 sm:p-5 border-emerald-400 bg-emerald-50/20">
+          <div class="flex items-center justify-between border-b border-emerald-200 pb-2 mb-2">
+            <div>
+              <h2 class="text-base font-bold text-emerald-950 flex items-center gap-2">
+                <i class="fa-solid fa-circle-check text-emerald-600"></i> Produtos Prontos (Reservados)
+              </h2>
+              <p class="text-[11px] text-stone-500">Itens já produzidos no celeiro aguardando envio do pedido.</p>
+            </div>
+            <span id="readyCountBadge" class="text-xs bg-emerald-200 text-emerald-900 font-bold px-2 py-0.5 rounded-full">0</span>
+          </div>
+
+          <div id="readyItemsList" class="flex flex-col gap-2 max-h-[300px] overflow-y-auto custom-scroll pr-1">
+            <p class="text-stone-400 text-xs text-center py-4">Nenhum item pronto reservado no momento.</p>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- COLUNA 2: Fila de Produção, Máquinas e Insumos (7 cols) -->
+      <section class="lg:col-span-7 flex flex-col gap-5">
+
+        <!-- Fila de Produção (Itens ainda pendentes de produzir) -->
+        <div class="hay-card p-4 sm:p-5">
+          <div class="flex items-center justify-between border-b pb-2 mb-2.5">
+            <div>
+              <h2 class="text-base font-bold text-amber-900 flex items-center gap-2">
+                <i class="fa-solid fa-clipboard-list text-amber-600"></i> Fila de Produção (A Produzir)
+              </h2>
+              <p class="text-[11px] text-stone-500">Ao concluir a produção (+), o item sai desta fila e vai para Produtos Prontos.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="productionQueueBadge" class="text-xs bg-amber-100 text-amber-900 font-bold px-2 py-0.5 rounded-full">0</span>
+              <button onclick="clearAllOrders()" class="text-xs text-red-600 hover:underline font-semibold">Limpar Tudo</button>
+            </div>
+          </div>
+
+          <div id="queueFilterBar" class="flex flex-wrap gap-1.5 mb-2"></div>
           <div id="queueMachineFilterBar" class="hidden flex flex-wrap items-center gap-1.5 mb-3 pt-2 border-t border-amber-100"></div>
 
           <div id="ordersList" class="flex flex-col gap-2.5 max-h-[420px] overflow-y-auto custom-scroll pr-1">
             <p class="text-stone-400 text-sm text-center py-6">Carregando pedidos...</p>
           </div>
         </div>
-
-      </section>
-
-      <!-- COLUNA 2: Máquinas e Insumos (7 cols) -->
-      <section class="lg:col-span-7 flex flex-col gap-5">
 
         <!-- Visão Geral / Isolada de Máquinas -->
         <div class="hay-card p-4 sm:p-5 border-amber-400 bg-amber-50/30">
@@ -390,7 +454,6 @@
 
       <div class="p-4 sm:p-5 overflow-y-auto custom-scroll grid grid-cols-1 lg:grid-cols-12 gap-5">
         
-        <!-- Formulário de Cadastro / Edição -->
         <form id="productForm" onsubmit="saveProduct(event)" class="lg:col-span-6 flex flex-col gap-3 bg-amber-50/50 p-4 rounded-xl border border-amber-200">
           <div class="flex items-center justify-between border-b border-amber-200 pb-2">
             <h3 id="productFormTitle" class="font-bold text-sm text-amber-900">Novo Produto</h3>
@@ -445,7 +508,6 @@
           </button>
         </form>
 
-        <!-- Lista de Produtos Cadastrados -->
         <div class="lg:col-span-6 flex flex-col gap-2.5">
           <div class="flex items-center justify-between gap-2">
             <input type="text" id="catalogFilterInput" oninput="renderProductsManagerList()" placeholder="Filtrar produtos salvos..." class="w-full text-xs sm:text-sm border-2 border-amber-200 rounded-lg p-2 bg-white focus:border-amber-500 focus:outline-none">
@@ -461,7 +523,7 @@
     </div>
   </div>
 
-  <!-- Datalists compartilhados para o formulário de produtos -->
+  <!-- Datalists compartilhados -->
   <datalist id="machinesDatalist"></datalist>
   <datalist id="allProductsDatalist"></datalist>
 
@@ -490,7 +552,6 @@
     let unsubscribeOrders = null;
     let unsubscribeProducts = null;
 
-    // Configuração dos Locais de Pedido
     const ORDER_SOURCES = {
       caminhao: {
         label: "Caminhão",
@@ -523,7 +584,7 @@
     };
 
     // ==========================================
-    // 2. CATÁLOGO INICIAL (usado apenas na importação inicial para o Firestore)
+    // 2. CATÁLOGO INICIAL
     // ==========================================
     const INITIAL_PRODUCTS = {
       "Abacaxi": { icon: "🍍", machine: null, ingredients: null },
@@ -696,6 +757,8 @@
     let orders = [];
     let selectedItemKey = null;
     let selectedOrderSource = "caminhao";
+    let selectedOrderKey = "caminhao:1";
+    let orderGroupsFilter = "all";
     let queueFilter = "all";
     let queueMachineFilter = "all";
     let machineViewFilter = "all";
@@ -709,6 +772,19 @@
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#39;");
+    }
+
+    function getOrderKey(order) {
+      if (order.isSubproduct) return null;
+      if (order.orderKey) return order.orderKey;
+      const src = order.source && ORDER_SOURCES[order.source] ? order.source : "caminhao";
+      return `${src}:geral`;
+    }
+
+    function getOrderDisplayName(order) {
+      if (order.orderName) return order.orderName;
+      const src = order.source && ORDER_SOURCES[order.source] ? order.source : "caminhao";
+      return `${ORDER_SOURCES[src].label} (Geral)`;
     }
 
     // ==========================================
@@ -809,7 +885,6 @@
 
       profilesCol = db.collection("users").doc(user.uid).collection("profiles");
 
-      // 1. Escuta o catálogo compartilhado de produtos no Firestore
       unsubscribeProducts = productsCol.onSnapshot(snapshot => {
         const nextDB = {};
         snapshot.forEach(doc => {
@@ -834,7 +909,6 @@
         document.getElementById("syncIndicator").innerHTML = `<i class="fa-solid fa-circle-exclamation text-red-400"></i> Erro Catálogo`;
       });
 
-      // 2. Escuta os perfis do usuário logado
       unsubscribeProfiles = profilesCol.onSnapshot(async snapshot => {
         if (snapshot.empty) {
           if (!isInitializingDefaultProfile) {
@@ -889,13 +963,12 @@
         createdAt: Date.now()
       });
 
-      // Migra pedidos antigos de users/{uid}/orders (se existirem) para o perfil principal
       try {
         const legacyOrdersCol = db.collection("users").doc(uid).collection("orders");
         const legacySnap = await legacyOrdersCol.get();
         if (!legacySnap.empty) {
           const docs = legacySnap.docs;
-          const chunkSize = 200; // 2 operações por doc (set + delete)
+          const chunkSize = 200;
           for (let i = 0; i < docs.length; i += chunkSize) {
             const chunk = docs.slice(i, i + chunkSize);
             const batch = db.batch();
@@ -918,7 +991,7 @@
       subscribedProfileId = profileId;
       localStorage.setItem(`hayday_profile_${currentUser.uid}`, profileId);
 
-      // Limpa filtros específicos da fila/máquina anterior ao trocar de perfil
+      orderGroupsFilter = "all";
       queueFilter = "all";
       queueMachineFilter = "all";
       machineViewFilter = "all";
@@ -1044,7 +1117,6 @@
       if (!confirm(`Deseja excluir o perfil "${p.name}" e todos os pedidos dele?`)) return;
 
       try {
-        // Apaga os pedidos da subcoleção do perfil antes de excluir o perfil
         const subOrdersSnap = await profilesCol.doc(profileId).collection("orders").get();
         const docs = subOrdersSnap.docs;
         const chunkSize = 400;
@@ -1500,8 +1572,53 @@
     });
 
     // ==========================================
-    // 7. OPERAÇÕES DE PEDIDOS COM CLASSIFICAÇÃO E REMOÇÃO AUTOMÁTICA
+    // 7. SELETOR DE PEDIDO / SLOTS / OPERAÇÕES DE PRODUÇÃO
     // ==========================================
+    function getGroupedOrdersMap() {
+      const groups = new Map();
+      orders.forEach(o => {
+        if (o.isSubproduct) return;
+        const key = getOrderKey(o);
+        const src = o.source && ORDER_SOURCES[o.source] ? o.source : "caminhao";
+        if (!groups.has(key)) {
+          groups.set(key, {
+            orderKey: key,
+            orderName: getOrderDisplayName(o),
+            source: src,
+            items: [],
+            totalUnits: 0,
+            readyUnits: 0,
+            createdAt: o.createdAt || 0
+          });
+        }
+        const g = groups.get(key);
+        g.items.push(o);
+        g.totalUnits += o.totalQty;
+        g.readyUnits += Math.min(o.totalQty, o.inProduction || 0);
+        if ((o.createdAt || 0) < g.createdAt) g.createdAt = o.createdAt || 0;
+      });
+
+      groups.forEach(g => {
+        g.isAllReady = g.totalUnits > 0 && g.readyUnits >= g.totalUnits;
+      });
+
+      return groups;
+    }
+
+    function getNextAutoCustomOrder(source) {
+      const groups = getGroupedOrdersMap();
+      const sourceGroups = Array.from(groups.values()).filter(g => g.source === source);
+      let index = 1;
+      while (groups.has(`${source}:${index}`)) {
+        index++;
+      }
+      return {
+        key: `${source}:${index}`,
+        name: `${ORDER_SOURCES[source].label} #${index}`,
+        existingCount: sourceGroups.length
+      };
+    }
+
     function selectOrderSource(source) {
       if (!ORDER_SOURCES[source]) source = "caminhao";
       selectedOrderSource = source;
@@ -1515,6 +1632,162 @@
           btn.classList.add("bg-white", "border-stone-200", "text-stone-600", "hover:bg-amber-50/50");
         }
       });
+
+      const groups = getGroupedOrdersMap();
+      if (source === "caminhao") {
+        if (!selectedOrderKey || !selectedOrderKey.startsWith("caminhao:")) {
+          selectedOrderKey = "caminhao:1";
+        }
+        const existingGroup = groups.get(selectedOrderKey);
+        const slotNum = selectedOrderKey.split(":")[1] || "1";
+        document.getElementById("orderNameInput").value = existingGroup ? existingGroup.orderName : `Caminhão #${slotNum}`;
+      } else {
+        const existingOfSource = Array.from(groups.values()).filter(g => g.source === source);
+        if (selectedOrderKey && selectedOrderKey.startsWith(`${source}:`) && groups.has(selectedOrderKey)) {
+          document.getElementById("orderNameInput").value = groups.get(selectedOrderKey).orderName;
+        } else if (existingOfSource.length > 0) {
+          selectedOrderKey = existingOfSource[0].orderKey;
+          document.getElementById("orderNameInput").value = existingOfSource[0].orderName;
+        } else {
+          const next = getNextAutoCustomOrder(source);
+          selectedOrderKey = next.key;
+          document.getElementById("orderNameInput").value = next.name;
+        }
+      }
+
+      renderOrderTargetSelector();
+    }
+
+    function selectTargetOrderKey(orderKey, suggestedName) {
+      selectedOrderKey = orderKey;
+      const groups = getGroupedOrdersMap();
+      const existing = groups.get(orderKey);
+      document.getElementById("orderNameInput").value = existing ? existing.orderName : suggestedName;
+      renderOrderTargetSelector();
+    }
+
+    function createNewCustomOrderTarget() {
+      const next = getNextAutoCustomOrder(selectedOrderSource);
+      selectedOrderKey = next.key;
+      document.getElementById("orderNameInput").value = next.name;
+      renderOrderTargetSelector();
+      document.getElementById("orderNameInput").focus();
+    }
+
+    function renderOrderTargetSelector() {
+      const groups = getGroupedOrdersMap();
+      const truckEl = document.getElementById("truckSlotsContainer");
+      const customEl = document.getElementById("customOrderContainer");
+      const customPillsEl = document.getElementById("customOrderPills");
+      const hintEl = document.getElementById("activeTargetOrderHint");
+
+      const currentName = document.getElementById("orderNameInput").value.trim();
+      hintEl.textContent = currentName || (ORDER_SOURCES[selectedOrderSource]?.label || "Pedido");
+
+      if (selectedOrderSource === "caminhao") {
+        truckEl.classList.remove("hidden");
+        customEl.classList.add("hidden");
+
+        let html = "";
+        for (let slot = 1; slot <= 9; slot++) {
+          const key = `caminhao:${slot}`;
+          const grp = groups.get(key);
+          const isSelected = selectedOrderKey === key;
+
+          let statusCls = "bg-white border-stone-200 text-stone-600 hover:bg-amber-100/60";
+          let statusMark = "";
+          if (grp) {
+            if (grp.isAllReady) {
+              statusCls = "bg-emerald-100 border-emerald-400 text-emerald-900";
+              statusMark = `<span class="text-[9px] leading-none">✓</span>`;
+            } else {
+              statusCls = "bg-amber-100 border-amber-400 text-amber-950";
+              statusMark = `<span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span>`;
+            }
+          }
+
+          const selectedRing = isSelected ? "ring-2 ring-amber-600 ring-offset-1 font-black" : "font-bold";
+
+          html += `
+            <button
+              type="button"
+              data-slot="${slot}"
+              class="flex flex-col items-center justify-center py-1.5 rounded-lg border text-xs transition ${statusCls} ${selectedRing}"
+              title="${grp ? escapeHtml(grp.orderName + ' (' + grp.readyUnits + '/' + grp.totalUnits + ')') : 'Slot vazio #' + slot}"
+            >
+              <span>${slot}</span>
+              ${statusMark || '<span class="h-1.5"></span>'}
+            </button>
+          `;
+        }
+        truckEl.innerHTML = html;
+      } else {
+        truckEl.classList.add("hidden");
+        customEl.classList.remove("hidden");
+
+        const activeSourceGroups = Array.from(groups.values()).filter(g => g.source === selectedOrderSource);
+        const pills = activeSourceGroups.map(g => {
+          const isSelected = selectedOrderKey === g.orderKey;
+          const baseCls = g.isAllReady
+            ? "bg-emerald-100 border-emerald-400 text-emerald-900"
+            : "bg-white border-amber-300 text-amber-950";
+          const ring = isSelected ? "ring-2 ring-amber-600 font-black" : "font-bold";
+          return `
+            <button
+              type="button"
+              data-order-key="${escapeHtml(g.orderKey)}"
+              class="px-2.5 py-1 rounded-lg border text-[11px] transition flex items-center gap-1 ${baseCls} ${ring}"
+            >
+              <span>${escapeHtml(g.orderName)}</span>
+              <span class="opacity-75">(${g.readyUnits}/${g.totalUnits})</span>
+            </button>
+          `;
+        }).join("");
+
+        const isDraftNew = !groups.has(selectedOrderKey);
+        const draftPill = isDraftNew
+          ? `<span class="px-2.5 py-1 rounded-lg border border-dashed border-amber-500 bg-white text-[11px] font-bold text-amber-900 ring-2 ring-amber-600">${escapeHtml(currentName || "Novo")}</span>`
+          : "";
+
+        customPillsEl.innerHTML = `
+          ${pills}
+          ${draftPill}
+          <button
+            type="button"
+            data-action="new-custom"
+            class="px-2.5 py-1 rounded-lg border border-emerald-400 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold transition"
+          >
+            + Novo
+          </button>
+        `;
+      }
+    }
+
+    document.getElementById("truckSlotsContainer").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-slot]");
+      if (!btn) return;
+      const slot = btn.dataset.slot;
+      selectTargetOrderKey(`caminhao:${slot}`, `Caminhão #${slot}`);
+    });
+
+    document.getElementById("customOrderPills").addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      if (btn.dataset.action === "new-custom") {
+        createNewCustomOrderTarget();
+      } else if (btn.dataset.orderKey) {
+        selectTargetOrderKey(btn.dataset.orderKey, btn.dataset.orderKey);
+      }
+    });
+
+    document.getElementById("orderNameInput").addEventListener("input", (e) => {
+      document.getElementById("activeTargetOrderHint").textContent =
+        e.target.value.trim() || ORDER_SOURCES[selectedOrderSource]?.label || "Pedido";
+    });
+
+    function setOrderGroupsFilter(filter) {
+      orderGroupsFilter = filter;
+      render();
     }
 
     function setQueueFilter(filter) {
@@ -1615,6 +1888,94 @@
       return Array.from(orderedMap.entries()).map(([item, qty]) => ({ item, qty }));
     }
 
+    // Helpers de cascata de subprodutos (consumo e restauração)
+    function createSubproductStateMap() {
+      const map = new Map();
+      orders.forEach(o => {
+        if (!o.isSubproduct) return;
+        map.set(o.item, {
+          id: o.id,
+          item: o.item,
+          totalQty: o.totalQty,
+          inProduction: o.inProduction || 0,
+          deleted: false,
+          changed: false
+        });
+      });
+      return map;
+    }
+
+    function cascadeSubproductMap(subStateByItem, parentItem, removedParentQty, producedParentQty, path = new Set()) {
+      if (removedParentQty <= 0 || path.has(parentItem)) return;
+      const data = DB[parentItem];
+      if (!data || !data.ingredients) return;
+
+      path.add(parentItem);
+      for (const [subItem, subQty] of Object.entries(data.ingredients)) {
+        const subState = subStateByItem.get(subItem);
+        if (!subState || subState.deleted || subState.totalQty <= 0) continue;
+
+        const neededRemove = subQty * removedParentQty;
+        const actualRemoved = Math.min(neededRemove, subState.totalQty);
+        if (actualRemoved <= 0) continue;
+
+        const subProduced = Math.min(actualRemoved, subQty * producedParentQty);
+
+        subState.totalQty -= actualRemoved;
+        subState.inProduction = Math.max(0, subState.inProduction - subProduced);
+        subState.changed = true;
+
+        // Só exclui quando totalQty chega a 0; se inProduction >= totalQty e totalQty > 0, fica reservado como pronto
+        if (subState.totalQty <= 0) {
+          subState.deleted = true;
+        }
+
+        cascadeSubproductMap(subStateByItem, subItem, actualRemoved, subProduced, path);
+      }
+      path.delete(parentItem);
+    }
+
+    function commitSubproductStateMap(batch, subStateByItem, excludeId = null) {
+      subStateByItem.forEach(st => {
+        if (st.id === excludeId || !st.changed) return;
+        if (st.deleted) {
+          batch.delete(ordersCol.doc(st.id));
+        } else {
+          batch.update(ordersCol.doc(st.id), {
+            totalQty: st.totalQty,
+            inProduction: Math.min(st.totalQty, st.inProduction)
+          });
+        }
+      });
+    }
+
+    function restoreSubproductsToBatch(batch, rootItem, qty) {
+      const subproducts = collectSubproducts(rootItem, qty);
+      if (subproducts.length === 0) return;
+
+      const baseTime = Date.now();
+      subproducts.forEach((entry, idx) => {
+        const existingSub = orders.find(o => o.item === entry.item && o.isSubproduct === true);
+        if (existingSub) {
+          batch.update(ordersCol.doc(existingSub.id), {
+            totalQty: existingSub.totalQty + entry.qty
+          });
+        } else {
+          const newDocRef = ordersCol.doc();
+          batch.set(newDocRef, {
+            item: entry.item,
+            totalQty: entry.qty,
+            inProduction: 0,
+            isSubproduct: true,
+            source: null,
+            orderKey: null,
+            orderName: null,
+            createdAt: baseTime + idx
+          });
+        }
+      });
+    }
+
     async function addOrder() {
       if (!ordersCol) return;
 
@@ -1633,11 +1994,15 @@
       }
 
       const qty = parseInt(document.getElementById("orderItemQty").value) || 1;
+      const targetKey = selectedOrderKey || `${selectedOrderSource}:1`;
+      const targetName = document.getElementById("orderNameInput").value.trim() || `${ORDER_SOURCES[selectedOrderSource].label} #1`;
+
       const subproducts = collectSubproducts(itemNameToAdd, qty);
 
       const batch = db.batch();
       const baseTime = Date.now();
 
+      // 1. Subprodutos
       subproducts.forEach((entry, idx) => {
         const existingSub = orders.find(o => o.item === entry.item && o.isSubproduct === true);
         if (existingSub) {
@@ -1652,18 +2017,29 @@
             inProduction: 0,
             isSubproduct: true,
             source: null,
+            orderKey: null,
+            orderName: null,
             createdAt: baseTime + idx
           });
         }
       });
 
+      // 2. Atualiza o nome em outros itens do mesmo pedido se o usuário renomeou
+      orders.forEach(o => {
+        if (!o.isSubproduct && getOrderKey(o) === targetKey && o.orderName !== targetName) {
+          batch.update(ordersCol.doc(o.id), { orderName: targetName });
+        }
+      });
+
+      // 3. Item vinculado ao pedido específico
       const existingMain = orders.find(
-        o => o.item === itemNameToAdd && !o.isSubproduct && (o.source || "caminhao") === selectedOrderSource
+        o => !o.isSubproduct && o.item === itemNameToAdd && getOrderKey(o) === targetKey
       );
 
       if (existingMain) {
         batch.update(ordersCol.doc(existingMain.id), {
-          totalQty: existingMain.totalQty + qty
+          totalQty: existingMain.totalQty + qty,
+          orderName: targetName
         });
       } else {
         const newDocRef = ordersCol.doc();
@@ -1673,6 +2049,8 @@
           inProduction: 0,
           isSubproduct: false,
           source: selectedOrderSource,
+          orderKey: targetKey,
+          orderName: targetName,
           createdAt: baseTime + subproducts.length
         });
       }
@@ -1683,100 +2061,28 @@
       clearSearch();
     }
 
-    function finalizeOrderWithSubproducts(order, isConcluding) {
-      if (!ordersCol) return;
-
-      const subStateByItem = new Map();
-      orders.forEach(o => {
-        if (!o.isSubproduct) return;
-        subStateByItem.set(o.item, {
-          id: o.id,
-          item: o.item,
-          totalQty: o.totalQty,
-          inProduction: o.inProduction,
-          deleted: false,
-          changed: false
-        });
-      });
-
-      function cascadeSubproducts(parentItem, removedParentQty, producedParentQty, path = new Set()) {
-        if (removedParentQty <= 0 || path.has(parentItem)) return;
-        const data = DB[parentItem];
-        if (!data || !data.ingredients) return;
-
-        path.add(parentItem);
-        for (const [subItem, subQty] of Object.entries(data.ingredients)) {
-          const subState = subStateByItem.get(subItem);
-          if (!subState || subState.deleted || subState.totalQty <= 0) continue;
-
-          const neededRemove = subQty * removedParentQty;
-          const actualRemoved = Math.min(neededRemove, subState.totalQty);
-          if (actualRemoved <= 0) continue;
-
-          const subProduced = Math.min(actualRemoved, subQty * producedParentQty);
-
-          subState.totalQty -= actualRemoved;
-          subState.inProduction = Math.max(0, subState.inProduction - subProduced);
-          subState.changed = true;
-
-          if (subState.totalQty <= 0 || subState.inProduction >= subState.totalQty) {
-            subState.deleted = true;
-          }
-
-          cascadeSubproducts(subItem, actualRemoved, subProduced, path);
-        }
-        path.delete(parentItem);
-      }
-
-      const rootProducedQty = isConcluding ? order.totalQty : order.inProduction;
-      cascadeSubproducts(order.item, order.totalQty, rootProducedQty);
-
-      const batch = db.batch();
-      const deletedIds = [order.id];
-
-      batch.delete(ordersCol.doc(order.id));
-      subStateByItem.forEach(st => {
-        if (st.id === order.id || !st.changed) return;
-        if (st.deleted) {
-          deletedIds.push(st.id);
-          batch.delete(ordersCol.doc(st.id));
-        } else {
-          batch.update(ordersCol.doc(st.id), {
-            totalQty: st.totalQty,
-            inProduction: st.inProduction
-          });
-        }
-      });
-
-      deletedIds.forEach(cardId => {
-        const cardElement = document.getElementById(`order-card-${cardId}`);
-        if (cardElement) {
-          if (isConcluding && cardId === order.id) {
-            const textEl = cardElement.querySelector('.production-status-text');
-            if (textEl) textEl.innerHTML = `<i class="fa-solid fa-check text-emerald-600 mr-1"></i> Concluído!`;
-          }
-          cardElement.classList.add("order-finishing");
-        }
-      });
-
-      const delay = isConcluding ? 450 : 300;
-      setTimeout(async () => {
-        await batch.commit();
-      }, delay);
-    }
-
     async function updateInProduction(id, delta) {
       if (!ordersCol) return;
       const order = orders.find(o => o.id === id);
       if (!order) return;
 
-      const newVal = Math.max(0, order.inProduction + delta);
+      const oldVal = order.inProduction || 0;
+      const newVal = Math.max(0, Math.min(order.totalQty, oldVal + delta));
+      if (newVal === oldVal) return;
 
-      if (newVal >= order.totalQty) {
-        finalizeOrderWithSubproducts(order, true);
+      const batch = db.batch();
+      batch.update(ordersCol.doc(id), { inProduction: newVal });
+
+      const diff = newVal - oldVal;
+      if (diff > 0) {
+        const subMap = createSubproductStateMap();
+        cascadeSubproductMap(subMap, order.item, diff, diff);
+        commitSubproductStateMap(batch, subMap, id);
       } else {
-        await ordersCol.doc(id).update({ inProduction: newVal });
+        restoreSubproductsToBatch(batch, order.item, -diff);
       }
+
+      await batch.commit();
     }
 
     async function removeOrder(id) {
@@ -1786,15 +2092,85 @@
         await ordersCol.doc(id).delete();
         return;
       }
-      finalizeOrderWithSubproducts(order, false);
+
+      const batch = db.batch();
+      batch.delete(ordersCol.doc(id));
+
+      const remaining = Math.max(0, order.totalQty - (order.inProduction || 0));
+      if (remaining > 0) {
+        const subMap = createSubproductStateMap();
+        cascadeSubproductMap(subMap, order.item, remaining, 0);
+        commitSubproductStateMap(batch, subMap, id);
+      }
+
+      const cardElement = document.getElementById(`order-card-${id}`);
+      if (cardElement) cardElement.classList.add("order-finishing");
+
+      setTimeout(async () => {
+        await batch.commit();
+      }, 250);
+    }
+
+    async function sendOrDeleteOrderGroup(orderKey, isSending) {
+      if (!ordersCol) return;
+      const groupItems = orders.filter(o => !o.isSubproduct && getOrderKey(o) === orderKey);
+      if (groupItems.length === 0) return;
+
+      const batch = db.batch();
+      const subMap = createSubproductStateMap();
+
+      groupItems.forEach(item => {
+        batch.delete(ordersCol.doc(item.id));
+        const remaining = Math.max(0, item.totalQty - (item.inProduction || 0));
+        if (remaining > 0) {
+          cascadeSubproductMap(subMap, item.item, remaining, isSending ? remaining : 0);
+        }
+      });
+
+      commitSubproductStateMap(batch, subMap);
+
+      const groupEl = document.querySelector(`[data-group-card="${CSS.escape(orderKey)}"]`);
+      if (groupEl) groupEl.classList.add("order-finishing");
+
+      setTimeout(async () => {
+        await batch.commit();
+      }, isSending ? 350 : 250);
     }
 
     async function clearAllOrders() {
       if (!ordersCol || orders.length === 0) return;
+      if (!confirm("Deseja limpar todos os pedidos, itens prontos e subprodutos deste perfil?")) return;
       const batch = db.batch();
       orders.forEach(o => batch.delete(ordersCol.doc(o.id)));
       await batch.commit();
     }
+
+    // Delegação de eventos para Meus Pedidos e Produtos Prontos
+    document.getElementById("orderGroupsContainer").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) return;
+      const action = btn.dataset.action;
+      if (action === "send-group") {
+        sendOrDeleteOrderGroup(btn.dataset.orderKey, true);
+      } else if (action === "delete-group") {
+        const name = btn.dataset.orderName || "este pedido";
+        if (confirm(`Cancelar e remover "${name}"?`)) {
+          sendOrDeleteOrderGroup(btn.dataset.orderKey, false);
+        }
+      } else if (action === "inc-item") {
+        updateInProduction(btn.dataset.id, 1);
+      } else if (action === "dec-item") {
+        updateInProduction(btn.dataset.id, -1);
+      } else if (action === "del-item") {
+        removeOrder(btn.dataset.id);
+      }
+    });
+
+    document.getElementById("readyItemsList").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-action='undo-ready']");
+      if (!btn) return;
+      updateInProduction(btn.dataset.id, -1);
+    });
 
     // ==========================================
     // 8. CÁLCULOS E RENDERIZAÇÃO
@@ -1820,7 +2196,7 @@
       }
 
       orders.forEach(order => {
-        const remaining = order.totalQty - order.inProduction;
+        const remaining = order.totalQty - (order.inProduction || 0);
         if (remaining <= 0) return;
 
         if (order.isSubproduct) {
@@ -1852,14 +2228,196 @@
       return { rawTotals, intermediateTotals, machineWorkload, subproductParents };
     }
 
-    function renderQueueFilterBar() {
+    function renderOrderGroups(groupsMap) {
+      const allGroups = Array.from(groupsMap.values());
+      document.getElementById("orderGroupsCountBadge").textContent = `${allGroups.length} Pedido${allGroups.length === 1 ? "" : "s"}`;
+
       const counts = {
-        all: orders.length,
-        caminhao: orders.filter(o => !o.isSubproduct && (o.source || "caminhao") === "caminhao").length,
-        barco: orders.filter(o => !o.isSubproduct && o.source === "barco").length,
-        cidade: orders.filter(o => !o.isSubproduct && o.source === "cidade").length,
-        eventos: orders.filter(o => !o.isSubproduct && o.source === "eventos").length,
-        subprodutos: orders.filter(o => o.isSubproduct === true).length
+        all: allGroups.length,
+        caminhao: allGroups.filter(g => g.source === "caminhao").length,
+        barco: allGroups.filter(g => g.source === "barco").length,
+        cidade: allGroups.filter(g => g.source === "cidade").length,
+        eventos: allGroups.filter(g => g.source === "eventos").length
+      };
+
+      const filterDefs = [
+        { key: "all", label: "Todos", icon: "" },
+        { key: "caminhao", label: "Caminhão", icon: "🚚" },
+        { key: "barco", label: "Barco", icon: "🚢" },
+        { key: "cidade", label: "Cidade", icon: "🏘️" },
+        { key: "eventos", label: "Eventos", icon: "🎉" }
+      ];
+
+      document.getElementById("orderGroupsFilterBar").innerHTML = filterDefs.map(f => {
+        const isActive = orderGroupsFilter === f.key;
+        const cls = isActive
+          ? "bg-amber-600 text-white border-amber-700 shadow-sm"
+          : "bg-stone-100 text-stone-700 border-stone-200 hover:bg-amber-50";
+        return `
+          <button
+            type="button"
+            onclick="setOrderGroupsFilter('${f.key}')"
+            class="px-2 py-1 rounded-lg border text-[11px] font-bold transition flex items-center gap-1 ${cls}"
+          >
+            ${f.icon ? `<span>${f.icon}</span>` : ""}
+            <span>${f.label}</span>
+            <span class="opacity-75">(${counts[f.key]})</span>
+          </button>
+        `;
+      }).join("");
+
+      const filteredGroups = allGroups
+        .filter(g => orderGroupsFilter === "all" || g.source === orderGroupsFilter)
+        .sort((a, b) => {
+          if (a.isAllReady !== b.isAllReady) return a.isAllReady ? -1 : 1;
+          return a.orderName.localeCompare(b.orderName, "pt-BR", { numeric: true });
+        });
+
+      const container = document.getElementById("orderGroupsContainer");
+      if (allGroups.length === 0) {
+        container.innerHTML = `<p class="text-stone-400 text-sm text-center py-6">Nenhum pedido cadastrado neste perfil.</p>`;
+        return;
+      }
+      if (filteredGroups.length === 0) {
+        container.innerHTML = `<p class="text-stone-400 text-xs text-center py-6">Nenhum pedido neste local.</p>`;
+        return;
+      }
+
+      container.innerHTML = filteredGroups.map(g => {
+        const srcInfo = ORDER_SOURCES[g.source] || ORDER_SOURCES.caminhao;
+        const cardBorder = g.isAllReady
+          ? "border-emerald-400 bg-emerald-50/50 border-l-4 border-l-emerald-500"
+          : `border-amber-200 bg-amber-50/40 ${srcInfo.borderClass}`;
+
+        const statusBadge = g.isAllReady
+          ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-950">✅ Pronto para enviar!</span>`
+          : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-200 text-amber-900">${g.readyUnits}/${g.totalUnits} prontos</span>`;
+
+        const itemsHtml = g.items.map(o => {
+          const ready = o.inProduction || 0;
+          const isItemReady = ready >= o.totalQty;
+          return `
+            <div class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border ${isItemReady ? 'border-emerald-200 bg-emerald-50/30' : 'border-stone-200'} text-xs">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-lg shrink-0">${DB[o.item]?.icon || '📦'}</span>
+                <div class="min-w-0">
+                  <p class="font-bold text-stone-800 truncate">${escapeHtml(o.item)}</p>
+                  <p class="text-[10px] ${isItemReady ? 'text-emerald-700 font-bold' : 'text-stone-500'}">
+                    ${isItemReady ? `✅ Pronto (${ready}/${o.totalQty})` : `Produzindo: ${ready}/${o.totalQty}`}
+                  </p>
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-action="dec-item" data-id="${escapeHtml(o.id)}" ${ready === 0 ? 'disabled' : ''} class="w-6 h-6 rounded bg-stone-100 hover:bg-stone-200 disabled:opacity-30 font-black">-</button>
+                <button type="button" data-action="inc-item" data-id="${escapeHtml(o.id)}" ${isItemReady ? 'disabled' : ''} class="w-6 h-6 rounded bg-amber-500 hover:bg-amber-600 disabled:opacity-30 text-white font-black">+</button>
+                <button type="button" data-action="del-item" data-id="${escapeHtml(o.id)}" class="p-1 text-stone-400 hover:text-red-600" title="Remover item do pedido">
+                  <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        const sendBtnHtml = g.isAllReady
+          ? `
+            <button
+              type="button"
+              data-action="send-group"
+              data-order-key="${escapeHtml(g.orderKey)}"
+              class="w-full mt-1 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold py-2 px-3 rounded-xl text-xs shadow transition flex items-center justify-center gap-1.5"
+            >
+              <i class="fa-solid fa-paper-plane"></i> Enviar Pedido (${escapeHtml(g.orderName)})
+            </button>
+          `
+          : "";
+
+        return `
+          <div data-group-card="${escapeHtml(g.orderKey)}" class="p-3 rounded-xl border flex flex-col gap-2 transition ${cardBorder}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded border ${srcInfo.badgeClass}">
+                  ${srcInfo.icon} ${escapeHtml(g.orderName)}
+                </span>
+                ${statusBadge}
+              </div>
+              <button
+                type="button"
+                data-action="delete-group"
+                data-order-key="${escapeHtml(g.orderKey)}"
+                data-order-name="${escapeHtml(g.orderName)}"
+                class="text-stone-400 hover:text-red-600 p-1 text-xs"
+                title="Cancelar pedido"
+              >
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              ${itemsHtml}
+            </div>
+            ${sendBtnHtml}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderReadyItems(subproductParents) {
+      const readyItems = orders.filter(o => (o.inProduction || 0) > 0);
+      const totalReadyUnits = readyItems.reduce((sum, o) => sum + (o.inProduction || 0), 0);
+      document.getElementById("readyCountBadge").textContent = `${totalReadyUnits}`;
+
+      const container = document.getElementById("readyItemsList");
+      if (readyItems.length === 0) {
+        container.innerHTML = `<p class="text-stone-400 text-xs text-center py-4">Nenhum item pronto reservado no momento.</p>`;
+        return;
+      }
+
+      container.innerHTML = readyItems.map(o => {
+        const readyQty = o.inProduction || 0;
+        const isSub = o.isSubproduct === true;
+        let tagHtml = "";
+
+        if (isSub) {
+          const parents = subproductParents[o.item] ? Array.from(subproductParents[o.item]) : [];
+          tagHtml = `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">⚙️ Subproduto${parents.length ? ' • p/ ' + escapeHtml(parents.join(', ')) : ''}</span>`;
+        } else {
+          const srcInfo = ORDER_SOURCES[o.source && ORDER_SOURCES[o.source] ? o.source : "caminhao"];
+          tagHtml = `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${srcInfo.badgeClass}">${srcInfo.icon} ${escapeHtml(getOrderDisplayName(o))}</span>`;
+        }
+
+        return `
+          <div class="flex items-center justify-between gap-2 bg-white p-2 rounded-xl border border-emerald-200 shadow-sm">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-xl shrink-0">${DB[o.item]?.icon || '✅'}</span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-bold text-xs text-stone-800">${readyQty}x ${escapeHtml(o.item)}</span>
+                  ${tagHtml}
+                </div>
+                <p class="text-[10px] text-emerald-700 font-medium">${readyQty >= o.totalQty ? '100% concluído na máquina' : `${readyQty} pronto(s) de ${o.totalQty}`}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              data-action="undo-ready"
+              data-id="${escapeHtml(o.id)}"
+              class="shrink-0 text-[11px] font-bold text-stone-600 hover:text-amber-900 bg-stone-100 hover:bg-amber-100 px-2 py-1 rounded-lg border border-stone-200 transition"
+              title="Devolver 1 unidade para a fila de produção"
+            >
+              ↩️ -1
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderQueueFilterBar(pendingOrders) {
+      const counts = {
+        all: pendingOrders.length,
+        caminhao: pendingOrders.filter(o => !o.isSubproduct && (o.source || "caminhao") === "caminhao").length,
+        barco: pendingOrders.filter(o => !o.isSubproduct && o.source === "barco").length,
+        cidade: pendingOrders.filter(o => !o.isSubproduct && o.source === "cidade").length,
+        eventos: pendingOrders.filter(o => !o.isSubproduct && o.source === "eventos").length,
+        subprodutos: pendingOrders.filter(o => o.isSubproduct === true).length
       };
 
       const filters = [
@@ -1890,11 +2448,11 @@
       }).join("");
     }
 
-    function renderQueueMachineFilterBar() {
+    function renderQueueMachineFilterBar(pendingOrders) {
       const barEl = document.getElementById("queueMachineFilterBar");
       const machineCounts = {};
 
-      orders.forEach(o => {
+      pendingOrders.forEach(o => {
         const mach = DB[o.item]?.machine;
         if (!mach) return;
         machineCounts[mach] = (machineCounts[mach] || 0) + 1;
@@ -2002,11 +2560,20 @@
 
     function render() {
       const { rawTotals, intermediateTotals, machineWorkload, subproductParents } = calculateRequirements();
+      const groupsMap = getGroupedOrdersMap();
 
-      renderQueueFilterBar();
-      renderQueueMachineFilterBar();
+      renderOrderTargetSelector();
+      renderOrderGroups(groupsMap);
+      renderReadyItems(subproductParents);
 
-      const filteredOrders = orders.filter(o => {
+      // Fila de Produção exibe apenas os itens com unidades restantes a produzir
+      const pendingOrders = orders.filter(o => (o.totalQty - (o.inProduction || 0)) > 0);
+      document.getElementById("productionQueueBadge").textContent = `${pendingOrders.length}`;
+
+      renderQueueFilterBar(pendingOrders);
+      renderQueueMachineFilterBar(pendingOrders);
+
+      const filteredOrders = pendingOrders.filter(o => {
         const matchesSourceOrType =
           queueFilter === "all"
             ? true
@@ -2021,8 +2588,10 @@
       });
 
       const ordersContainer = document.getElementById("ordersList");
-      if (orders.length === 0) {
-        ordersContainer.innerHTML = `<p class="text-stone-400 text-sm text-center py-6">Nenhum pedido cadastrado neste perfil.</p>`;
+      if (pendingOrders.length === 0) {
+        ordersContainer.innerHTML = orders.length === 0
+          ? `<p class="text-stone-400 text-sm text-center py-6">Nenhum pedido cadastrado neste perfil.</p>`
+          : `<p class="text-emerald-700 font-semibold text-xs text-center py-6">✅ Toda a produção foi concluída! Confira seus itens em Produtos Prontos para enviar os pedidos.</p>`;
       } else if (filteredOrders.length === 0) {
         ordersContainer.innerHTML = `
           <div class="text-center py-6 flex flex-col items-center gap-2">
@@ -2033,6 +2602,7 @@
       } else {
         ordersContainer.innerHTML = filteredOrders.map(o => {
           const isSub = o.isSubproduct === true;
+          const remaining = o.totalQty - (o.inProduction || 0);
 
           let cardStyleClass = "";
           let typeBadgeHtml = "";
@@ -2058,7 +2628,7 @@
                 Pedido
               </span>
               <span class="text-[9px] font-bold px-1.5 py-0.5 rounded border ${srcInfo.badgeClass}">
-                ${srcInfo.icon} ${srcInfo.label}
+                ${srcInfo.icon} ${escapeHtml(getOrderDisplayName(o))}
               </span>
             `;
           }
@@ -2079,9 +2649,9 @@
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
                   <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-200 text-amber-900">
-                    Total: ${o.totalQty}
+                    Falta: ${remaining}
                   </span>
-                  <button onclick="removeOrder('${o.id}')" class="text-stone-400 hover:text-red-600 p-1">
+                  <button onclick="removeOrder('${o.id}')" class="text-stone-400 hover:text-red-600 p-1" title="Remover item">
                     <i class="fa-solid fa-trash-can text-sm"></i>
                   </button>
                 </div>
@@ -2090,11 +2660,11 @@
               <div class="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-stone-200 text-xs">
                 <span class="production-status-text font-medium text-stone-600 text-[11px] sm:text-xs">
                   <i class="fa-solid fa-spinner text-amber-500 fa-spin mr-1"></i>
-                  Produzindo: <b>${o.inProduction}</b> / ${o.totalQty}
+                  Prontos: <b>${o.inProduction || 0}</b> / ${o.totalQty}
                 </span>
                 <div class="flex items-center gap-1.5">
-                  <button onclick="updateInProduction('${o.id}', -1)" ${o.inProduction === 0 ? 'disabled' : ''} class="w-6 h-6 rounded bg-stone-100 active:bg-stone-300 hover:bg-stone-200 disabled:opacity-30 font-black">-</button>
-                  <button onclick="updateInProduction('${o.id}', 1)" class="w-6 h-6 rounded bg-amber-500 active:bg-amber-700 hover:bg-amber-600 text-white font-black" title="Adicionar à produção">+</button>
+                  <button onclick="updateInProduction('${o.id}', -1)" ${(o.inProduction || 0) === 0 ? 'disabled' : ''} class="w-6 h-6 rounded bg-stone-100 active:bg-stone-300 hover:bg-stone-200 disabled:opacity-30 font-black">-</button>
+                  <button onclick="updateInProduction('${o.id}', 1)" class="w-6 h-6 rounded bg-amber-500 active:bg-amber-700 hover:bg-amber-600 text-white font-black" title="Marcar 1 como pronto">+</button>
                 </div>
               </div>
             </div>
