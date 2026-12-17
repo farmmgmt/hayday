@@ -278,9 +278,12 @@
             </div>
 
             <!-- Indicador de Item Selecionado -->
-            <div id="selectedBadge" class="hidden flex items-center justify-between bg-amber-100/70 border border-amber-300 px-3 py-1.5 rounded-lg text-xs">
-              <span class="text-stone-600">Selecionado: <b id="selectedItemName" class="text-amber-950 font-bold"></b></span>
-              <span id="selectedItemMachine" class="text-[10px] bg-white px-2 py-0.5 rounded text-amber-800 font-semibold border border-amber-200"></span>
+            <div id="selectedBadge" class="hidden flex flex-col gap-1 bg-amber-100/70 border border-amber-300 px-3 py-1.5 rounded-lg text-xs">
+              <div class="flex items-center justify-between">
+                <span class="text-stone-600">Selecionado: <b id="selectedItemName" class="text-amber-950 font-bold"></b></span>
+                <span id="selectedItemMachine" class="text-[10px] bg-white px-2 py-0.5 rounded text-amber-800 font-semibold border border-amber-200"></span>
+              </div>
+              <p id="selectedStockHint" class="hidden text-[11px] text-amber-900 bg-white/80 border border-amber-200 rounded px-2 py-1"></p>
             </div>
 
             <button onclick="addOrder()" class="mt-1 bg-emerald-600 active:bg-emerald-800 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl shadow transition flex items-center justify-center gap-2 text-sm">
@@ -308,19 +311,19 @@
           </div>
         </div>
 
-        <!-- 3. Produtos Prontos (Reservados no Celeiro) -->
+        <!-- 3. Produtos Prontos (Reservados no Celeiro, consolidados por produto) -->
         <div class="hay-card p-4 sm:p-5 border-emerald-400 bg-emerald-50/20">
           <div class="flex items-center justify-between border-b border-emerald-200 pb-2 mb-2">
             <div>
               <h2 class="text-base font-bold text-emerald-950 flex items-center gap-2">
                 <i class="fa-solid fa-circle-check text-emerald-600"></i> Produtos Prontos (Reservados)
               </h2>
-              <p class="text-[11px] text-stone-500">Itens já produzidos no celeiro aguardando envio do pedido.</p>
+              <p class="text-[11px] text-stone-500">Compare com seu celeiro: mostra quantos estão prontos e o total exigido em todos os pedidos.</p>
             </div>
             <span id="readyCountBadge" class="text-xs bg-emerald-200 text-emerald-900 font-bold px-2 py-0.5 rounded-full">0</span>
           </div>
 
-          <div id="readyItemsList" class="flex flex-col gap-2 max-h-[300px] overflow-y-auto custom-scroll pr-1">
+          <div id="readyItemsList" class="flex flex-col gap-2.5 max-h-[380px] overflow-y-auto custom-scroll pr-1">
             <p class="text-stone-400 text-xs text-center py-4">Nenhum item pronto reservado no momento.</p>
           </div>
         </div>
@@ -1496,6 +1499,24 @@
       });
     }
 
+    function updateSelectedStockHint(itemStats = null) {
+      const hintEl = document.getElementById("selectedStockHint");
+      if (!selectedItemKey) {
+        hintEl.classList.add("hidden");
+        return;
+      }
+
+      const statsMap = itemStats || buildItemStats();
+      const st = statsMap[selectedItemKey];
+      if (!st || st.totalNeeded <= 0) {
+        hintEl.classList.add("hidden");
+        return;
+      }
+
+      hintEl.innerHTML = `📦 Nos pedidos atuais: <b>${st.totalReady} pronto(s)</b> e <b>${st.totalPending} pendente(s)</b> (Total: ${st.totalNeeded}).`;
+      hintEl.classList.remove("hidden");
+    }
+
     function selectProduct(key) {
       if (!DB[key]) return;
       selectedItemKey = key;
@@ -1506,6 +1527,7 @@
       document.getElementById("selectedItemName").textContent = `${DB[key].icon} ${key}`;
       document.getElementById("selectedItemMachine").textContent = DB[key].machine;
       document.getElementById("selectedBadge").classList.remove("hidden");
+      updateSelectedStockHint();
     }
 
     function clearSearch() {
@@ -1513,6 +1535,7 @@
       selectedItemKey = null;
       clearBtn.classList.add("hidden");
       document.getElementById("selectedBadge").classList.add("hidden");
+      document.getElementById("selectedStockHint").classList.add("hidden");
       autocompleteList.classList.add("hidden");
       searchInput.focus();
     }
@@ -1524,6 +1547,7 @@
         clearBtn.classList.add("hidden");
         selectedItemKey = null;
         document.getElementById("selectedBadge").classList.add("hidden");
+        document.getElementById("selectedStockHint").classList.add("hidden");
       }
       renderAutocompleteSuggestions(val);
     });
@@ -1888,7 +1912,6 @@
       return Array.from(orderedMap.entries()).map(([item, qty]) => ({ item, qty }));
     }
 
-    // Helpers de cascata de subprodutos (consumo e restauração)
     function createSubproductStateMap() {
       const map = new Map();
       orders.forEach(o => {
@@ -1925,7 +1948,6 @@
         subState.inProduction = Math.max(0, subState.inProduction - subProduced);
         subState.changed = true;
 
-        // Só exclui quando totalQty chega a 0; se inProduction >= totalQty e totalQty > 0, fica reservado como pronto
         if (subState.totalQty <= 0) {
           subState.deleted = true;
         }
@@ -2002,7 +2024,6 @@
       const batch = db.batch();
       const baseTime = Date.now();
 
-      // 1. Subprodutos
       subproducts.forEach((entry, idx) => {
         const existingSub = orders.find(o => o.item === entry.item && o.isSubproduct === true);
         if (existingSub) {
@@ -2024,14 +2045,12 @@
         }
       });
 
-      // 2. Atualiza o nome em outros itens do mesmo pedido se o usuário renomeou
       orders.forEach(o => {
         if (!o.isSubproduct && getOrderKey(o) === targetKey && o.orderName !== targetName) {
           batch.update(ordersCol.doc(o.id), { orderName: targetName });
         }
       });
 
-      // 3. Item vinculado ao pedido específico
       const existingMain = orders.find(
         o => !o.isSubproduct && o.item === itemNameToAdd && getOrderKey(o) === targetKey
       );
@@ -2145,7 +2164,6 @@
       await batch.commit();
     }
 
-    // Delegação de eventos para Meus Pedidos e Produtos Prontos
     document.getElementById("orderGroupsContainer").addEventListener("click", (e) => {
       const btn = e.target.closest("button[data-action]");
       if (!btn) return;
@@ -2175,6 +2193,36 @@
     // ==========================================
     // 8. CÁLCULOS E RENDERIZAÇÃO
     // ==========================================
+    function buildItemStats() {
+      const stats = {};
+      orders.forEach(o => {
+        const total = o.totalQty || 0;
+        const ready = Math.min(total, o.inProduction || 0);
+        const pending = Math.max(0, total - ready);
+        if (total <= 0) return;
+
+        if (!stats[o.item]) {
+          stats[o.item] = {
+            item: o.item,
+            totalNeeded: 0,
+            totalReady: 0,
+            totalPending: 0,
+            readyEntries: [],
+            pendingEntries: []
+          };
+        }
+
+        const entry = stats[o.item];
+        entry.totalNeeded += total;
+        entry.totalReady += ready;
+        entry.totalPending += pending;
+
+        if (ready > 0) entry.readyEntries.push({ order: o, qty: ready });
+        if (pending > 0) entry.pendingEntries.push({ order: o, qty: pending });
+      });
+      return stats;
+    }
+
     function calculateRequirements() {
       const rawTotals = {};
       const intermediateTotals = {};
@@ -2226,6 +2274,15 @@
       });
 
       return { rawTotals, intermediateTotals, machineWorkload, subproductParents };
+    }
+
+    function formatOrderOriginTag(o, subproductParents) {
+      if (o.isSubproduct === true) {
+        const parents = subproductParents[o.item] ? Array.from(subproductParents[o.item]) : [];
+        return `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">⚙️ Subproduto${parents.length ? ' • p/ ' + escapeHtml(parents.join(', ')) : ''}</span>`;
+      }
+      const srcInfo = ORDER_SOURCES[o.source && ORDER_SOURCES[o.source] ? o.source : "caminhao"];
+      return `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${srcInfo.badgeClass}">${srcInfo.icon} ${escapeHtml(getOrderDisplayName(o))}</span>`;
     }
 
     function renderOrderGroups(groupsMap) {
@@ -2360,51 +2417,72 @@
       }).join("");
     }
 
-    function renderReadyItems(subproductParents) {
-      const readyItems = orders.filter(o => (o.inProduction || 0) > 0);
-      const totalReadyUnits = readyItems.reduce((sum, o) => sum + (o.inProduction || 0), 0);
+    function renderReadyItems(subproductParents, itemStats) {
+      const readyGroups = Object.values(itemStats)
+        .filter(st => st.totalReady > 0)
+        .sort((a, b) => a.item.localeCompare(b.item, "pt-BR"));
+
+      const totalReadyUnits = readyGroups.reduce((sum, st) => sum + st.totalReady, 0);
       document.getElementById("readyCountBadge").textContent = `${totalReadyUnits}`;
 
       const container = document.getElementById("readyItemsList");
-      if (readyItems.length === 0) {
+      if (readyGroups.length === 0) {
         container.innerHTML = `<p class="text-stone-400 text-xs text-center py-4">Nenhum item pronto reservado no momento.</p>`;
         return;
       }
 
-      container.innerHTML = readyItems.map(o => {
-        const readyQty = o.inProduction || 0;
-        const isSub = o.isSubproduct === true;
-        let tagHtml = "";
+      container.innerHTML = readyGroups.map(st => {
+        const summaryBadge = st.totalPending > 0
+          ? `<span class="text-[10px] sm:text-[11px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">${st.totalReady} pronto(s) / ${st.totalNeeded} total (falta ${st.totalPending})</span>`
+          : `<span class="text-[10px] sm:text-[11px] font-black px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-950">${st.totalReady} / ${st.totalNeeded} total ✅</span>`;
 
-        if (isSub) {
-          const parents = subproductParents[o.item] ? Array.from(subproductParents[o.item]) : [];
-          tagHtml = `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">⚙️ Subproduto${parents.length ? ' • p/ ' + escapeHtml(parents.join(', ')) : ''}</span>`;
-        } else {
-          const srcInfo = ORDER_SOURCES[o.source && ORDER_SOURCES[o.source] ? o.source : "caminhao"];
-          tagHtml = `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${srcInfo.badgeClass}">${srcInfo.icon} ${escapeHtml(getOrderDisplayName(o))}</span>`;
-        }
-
-        return `
-          <div class="flex items-center justify-between gap-2 bg-white p-2 rounded-xl border border-emerald-200 shadow-sm">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="text-xl shrink-0">${DB[o.item]?.icon || '✅'}</span>
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <span class="font-bold text-xs text-stone-800">${readyQty}x ${escapeHtml(o.item)}</span>
-                  ${tagHtml}
-                </div>
-                <p class="text-[10px] text-emerald-700 font-medium">${readyQty >= o.totalQty ? '100% concluído na máquina' : `${readyQty} pronto(s) de ${o.totalQty}`}</p>
-              </div>
+        const readyRowsHtml = st.readyEntries.map(({ order, qty }) => `
+          <div class="flex items-center justify-between gap-2 bg-emerald-50/50 px-2 py-1 rounded-lg border border-emerald-200">
+            <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+              <span class="text-xs font-bold text-emerald-800">✅ ${qty}x</span>
+              ${formatOrderOriginTag(order, subproductParents)}
             </div>
             <button
               type="button"
               data-action="undo-ready"
-              data-id="${escapeHtml(o.id)}"
-              class="shrink-0 text-[11px] font-bold text-stone-600 hover:text-amber-900 bg-stone-100 hover:bg-amber-100 px-2 py-1 rounded-lg border border-stone-200 transition"
+              data-id="${escapeHtml(order.id)}"
+              class="shrink-0 text-[10px] font-bold text-stone-600 hover:text-amber-900 bg-white hover:bg-amber-100 px-2 py-0.5 rounded border border-stone-200 transition"
               title="Devolver 1 unidade para a fila de produção"
             >
               ↩️ -1
             </button>
+          </div>
+        `).join("");
+
+        const pendingRowsHtml = st.pendingEntries.length > 0
+          ? `
+            <div class="flex flex-col gap-1 pt-1 border-t border-stone-100">
+              ${st.pendingEntries.map(({ order, qty }) => `
+                <div class="flex items-center justify-between gap-2 bg-amber-50/40 px-2 py-1 rounded-lg border border-amber-200/70">
+                  <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                    <span class="text-xs font-bold text-amber-900">⏳ ${qty}x</span>
+                    ${formatOrderOriginTag(order, subproductParents)}
+                  </div>
+                  <span class="text-[10px] font-semibold text-amber-700 shrink-0">Falta produzir</span>
+                </div>
+              `).join("")}
+            </div>
+          `
+          : "";
+
+        return `
+          <div class="bg-white p-2.5 rounded-xl border ${st.totalPending > 0 ? 'border-amber-300' : 'border-emerald-300'} shadow-sm flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xl shrink-0">${DB[st.item]?.icon || '✅'}</span>
+                <span class="font-bold text-xs sm:text-sm text-stone-900 truncate">${escapeHtml(st.item)}</span>
+              </div>
+              ${summaryBadge}
+            </div>
+            <div class="flex flex-col gap-1">
+              ${readyRowsHtml}
+              ${pendingRowsHtml}
+            </div>
           </div>
         `;
       }).join("");
@@ -2560,13 +2638,14 @@
 
     function render() {
       const { rawTotals, intermediateTotals, machineWorkload, subproductParents } = calculateRequirements();
+      const itemStats = buildItemStats();
       const groupsMap = getGroupedOrdersMap();
 
       renderOrderTargetSelector();
+      updateSelectedStockHint(itemStats);
       renderOrderGroups(groupsMap);
-      renderReadyItems(subproductParents);
+      renderReadyItems(subproductParents, itemStats);
 
-      // Fila de Produção exibe apenas os itens com unidades restantes a produzir
       const pendingOrders = orders.filter(o => (o.totalQty - (o.inProduction || 0)) > 0);
       document.getElementById("productionQueueBadge").textContent = `${pendingOrders.length}`;
 
@@ -2603,6 +2682,8 @@
         ordersContainer.innerHTML = filteredOrders.map(o => {
           const isSub = o.isSubproduct === true;
           const remaining = o.totalQty - (o.inProduction || 0);
+          const st = itemStats[o.item];
+          const otherReady = st ? Math.max(0, st.totalReady - (o.inProduction || 0)) : 0;
 
           let cardStyleClass = "";
           let typeBadgeHtml = "";
@@ -2633,6 +2714,23 @@
             `;
           }
 
+          let stockAlertHtml = "";
+          if (otherReady > 0) {
+            stockAlertHtml = `
+              <div class="text-[10px] font-bold text-amber-900 bg-amber-100/90 border border-amber-300 rounded-lg px-2 py-1 flex items-center gap-1.5">
+                <i class="fa-solid fa-triangle-exclamation text-amber-600 shrink-0"></i>
+                <span>+${otherReady} pronto(s) reservado(s) em outro pedido • Total nos pedidos: ${st.totalNeeded}</span>
+              </div>
+            `;
+          } else if (st && st.totalNeeded > o.totalQty) {
+            stockAlertHtml = `
+              <div class="text-[10px] font-semibold text-stone-600 bg-stone-100 border border-stone-200 rounded-lg px-2 py-1 flex items-center gap-1.5">
+                <i class="fa-solid fa-circle-info text-amber-600 shrink-0"></i>
+                <span>Total necessário somando todos os pedidos: ${st.totalNeeded}</span>
+              </div>
+            `;
+          }
+
           return `
             <div id="order-card-${o.id}" class="p-2.5 sm:p-3 rounded-xl border flex flex-col gap-2 transition duration-200 ${cardStyleClass}">
               <div class="flex items-start justify-between gap-2">
@@ -2656,6 +2754,8 @@
                   </button>
                 </div>
               </div>
+
+              ${stockAlertHtml}
 
               <div class="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-stone-200 text-xs">
                 <span class="production-status-text font-medium text-stone-600 text-[11px] sm:text-xs">
